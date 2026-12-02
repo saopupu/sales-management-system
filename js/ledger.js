@@ -84,6 +84,32 @@ function getLedgerBrokerageIncluded(
   return fee;
 }
 
+/*
+  表示する文字を安全にする（< > & " ' を文字として表示し、HTMLとして実行しない）
+*/
+function escapeLedgerHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/*
+  広告料の入金名：該当案件に登録されている管理会社名。
+  未登録（空欄・空白だけ）のときは「（管理会社未登録）」と表示する。
+*/
+const LEDGER_NO_COMPANY_TEXT =
+  "（管理会社未登録）";
+
+function getLedgerAdPaymentName(sale) {
+  const company =
+    String(sale.company ?? "").trim();
+
+  return company || LEDGER_NO_COMPANY_TEXT;
+}
+
 function getLedgerTaxExcluded(amount) {
   return Math.round(
     (Number(amount) || 0) / 1.1
@@ -184,7 +210,9 @@ function createLedgerRows(
             "広告料",
 
           paymentName:
-            sale.customer || "",
+            getLedgerAdPaymentName(
+              sale
+            ),
 
           property:
             sale.property || "",
@@ -367,11 +395,15 @@ function renderSalesLedger() {
       </td>
 
       <td>
-        ${row.paymentName}
+        ${escapeLedgerHtml(
+          row.paymentName
+        )}
       </td>
 
       <td>
-        ${row.property}
+        ${escapeLedgerHtml(
+          row.property
+        )}
       </td>
 
      <td class="ledger-amount-cell">
