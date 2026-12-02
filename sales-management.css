@@ -57,3 +57,5 @@ body.sales-management-active .month-filter{display:none}
  .sm thead tr>:first-child,.sm thead tr>:nth-child(2),.sm thead tr>:nth-child(3){z-index:5}
 }
 @media print{.sm .sm-action{display:none!important}.sm-scroll{overflow:visible;max-height:none}.sm table{min-width:0!important}}
+/* 契約予定の行（売上管理）：薄ピンク（#FCE4EC）。担当者の列は既存どおり担当者ごとの色のまま。文字色は変えない。PC・スマートフォン共通 */
+.sm .sm-planned td:not([data-key=staff]){background:#fce4ec!important}

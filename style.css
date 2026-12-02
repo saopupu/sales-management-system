@@ -12107,3 +12107,20 @@ td:nth-child(2) {
   margin: 0 auto !important;
   white-space: nowrap !important;
 }
+
+/* =========================================
+   契約予定の行（案件一覧）
+   行全体の背景を薄ピンク（#FCE4EC）にする。文字色は変えない。
+   ステータスを変えて一覧が描き直されると、行のクラス（status-契約予定）に合わせて自動で付く・外れる。
+   左端2列の固定列・偶数行・マウスを乗せたときも同じ色にする（画面幅による切り替えなし＝PC・スマートフォン共通）。
+========================================= */
+
+.case-row.status-契約予定 td,
+.case-row.status-契約予定:hover td,
+.table-wrap tbody .case-row.status-契約予定 > td,
+.table-wrap tbody .case-row.status-契約予定 .case-fixed-staff,
+.table-wrap tbody .case-row.status-契約予定 .case-fixed-customer,
+#salesListSection .table-wrap tbody .case-row.status-契約予定 td:nth-child(1),
+#salesListSection .table-wrap tbody .case-row.status-契約予定 td:nth-child(2) {
+  background: #fce4ec !important;
+}
