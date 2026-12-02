@@ -131,7 +131,7 @@
       const isPaid=key=>Boolean(date(row.source[key==='brokerage'?'fee_payment_date':'ad_payment_date']))||row[key+'_paid']===true;
       const tr=$('tbody').insertRow();tr.dataset.id=row.id;
       tr.classList.toggle('sm-contracted',['契約済','契約済み'].includes(row.contracted));
-      tr.classList.toggle('sm-planned',row.contracted==='契約予定');
+      tr.classList.toggle('sm-row-contract-plan',row.contracted==='契約予定');
       for(const [key] of columns){
         const td=tr.insertCell();td.dataset.key=key;td.textContent=['brokerage','ad','total'].includes(key)?money(row[key]):row[key];
         if(key==='memo' && row.memo==='未設定')td.textContent='';
