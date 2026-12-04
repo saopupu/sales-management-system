@@ -1,0 +1,21 @@
+/* 書類作成（INsupport利用規約兼申込同意書）。配色・文字・ボタンは既存の card / form-group / button-area に合わせ、ここでは配置だけを決める。 */
+.dc .dc-layout{display:grid;grid-template-columns:minmax(260px,360px) minmax(0,1fr);gap:24px;align-items:start}
+.dc .dc-form .form-group{margin-bottom:14px}
+.dc .dc-form input{width:100%;box-sizing:border-box}
+.dc .dc-form input.dc-fixed{background:#f1f5f9;color:#334155;cursor:default}
+.dc .dc-note{display:block;margin-top:4px;font-size:12px;color:#64748b;line-height:1.5}
+.dc .dc-status{min-height:1.5em;margin:4px 0 10px;font-size:13px;color:#334155}
+.dc .dc-status.dc-error{color:#b91c1c;font-weight:600}
+.dc .dc-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.dc .dc-preview-area h3{margin:0 0 8px;font-size:15px}
+.dc .dc-preview{width:100%;overflow:auto;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;padding:8px;box-sizing:border-box}
+.dc .dc-preview canvas{display:block;margin:0 auto;background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.15);max-width:100%;height:auto}
+.dc .dc-print-frame{position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none}
+@media (max-width: 820px){
+  .dc .dc-layout{grid-template-columns:1fr;gap:16px}
+  .dc .dc-buttons button{flex:1 1 30%;min-width:96px}
+}
+@media print{
+  /* 画面の印刷では書類作成の画面を出さない（印刷は作成したPDFそのものから行う） */
+  #documentCreationSection{display:none!important}
+}
