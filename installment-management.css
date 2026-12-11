@@ -1,25 +1,128 @@
-.im .im-toolbar,.im .im-tabs,.im .im-month-total,.im .im-category-total{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
-.im .im-tabs button[aria-selected="true"]{background:#164e63;color:white}
-.im .im-scroll{overflow:auto}.im table{width:100%;border-collapse:collapse}.im th,.im td{padding:10px;border-bottom:1px solid #ddd;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;min-width:90px}
-.im dialog{width:min(600px,90vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:12px}.im dialog::backdrop{background:#0006}
-.im .im-fields{display:grid;gap:12px}.im .im-fields label{display:grid;gap:4px}.im .im-fields input,.im .im-fields select,.im .im-fields textarea{width:100%;box-sizing:border-box;padding:8px}.im .im-form-status{color:#a11}.im button{cursor:pointer}.im button:disabled{cursor:default;opacity:.5}
-/* 2026-12 追加：出力ボタン・5区分の内訳・状態の表示・行クリック・削除ボタン */
-.im .im-export{display:inline-flex;gap:8px;margin-left:auto}
-/* 既存の style.css は表全体に最小幅1400pxを付けているため、分割管理の表だけ画面幅に合わせる（狭い画面では横スクロール） */
-.im .im-scroll table{min-width:880px!important}
-.im .im-breakdown-table{min-width:520px!important}
-.im .im-breakdown{overflow:auto;margin:0 0 16px}
-.im .im-breakdown-table th,.im .im-breakdown-table td{padding:6px 10px;min-width:70px}
-.im .im-breakdown-table td:not(:first-child),.im .im-breakdown-table th:not(:first-child),.im td.im-amount,.im .im-scroll th:nth-child(7){text-align:right}
-.im .im-breakdown-sum td{font-weight:700;border-top:2px solid #999}
-.im tbody tr.im-row{cursor:pointer}
-.im tbody tr.im-row:hover,.im tbody tr.im-row:focus{outline:2px solid #164e63;outline-offset:-2px}
-.im tbody tr.im-unpaid{background:#fff4e5}
-.im .im-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
-.im tr.im-paid .im-badge{background:#e6f4ea;color:#14532d}
-.im tr.im-unpaid .im-badge{background:#fde2c4;color:#7c2d12}
-.im .im-dialog-buttons{display:flex;gap:8px;flex-wrap:wrap}
-.im .im-dialog-buttons .im-delete{margin-left:auto;background:#b91c1c;color:#fff}
+/* 分割管理（シンプルなSaaS風）。すべて .im の中だけに効かせ、他の画面には影響させない。
+   色・大きさは下の変数で一括管理。状態・集計の色は data-tone（ok＝緑／warn＝琥珀／alert＝赤／info＝青／neutral＝灰）で付ける。
+   余白は 8px 単位、角丸 6〜8px、グラデーション・強い影は使わない。フォントは外部から読み込まない（端末に Inter / Noto Sans JP があれば使う）。 */
+.im{
+  --im-bg:#F8FAFC; --im-main:#0F172A; --im-text:#334155; --im-sub:#64748B; --im-line:#E2E8F0; --im-white:#FFFFFF; --im-hover:#F1F5F9;
+  --im-r:8px; --im-r-sm:6px; --im-h:36px;
+  --im-ok:#15803D; --im-ok-bg:#F0FDF4; --im-ok-line:#BBF7D0;
+  --im-warn:#B45309; --im-warn-bg:#FFFBEB; --im-warn-line:#FDE68A;
+  --im-alert:#B91C1C; --im-alert-bg:#FEF2F2; --im-alert-line:#FECACA;
+  --im-info:#1D4ED8; --im-info-bg:#EFF6FF; --im-info-line:#BFDBFE;
+  --im-neutral:#475569; --im-neutral-bg:#F1F5F9; --im-neutral-line:#E2E8F0;
+  font-family:Inter,"Noto Sans JP",system-ui,-apple-system,"Segoe UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,sans-serif;
+  color:var(--im-text);font-size:14px;line-height:1.5;
+  background:var(--im-bg);border:0;box-shadow:none;border-radius:0;padding:24px 32px 40px;margin:0;
+}
+/* 分割管理を開いている間だけ、周りの背景も同じ色にする（他の画面は変わらない） */
+body.installment-management-active .main-content{background:#F8FAFC}
 /* 分割管理を開いている間は、画面上部の「表示月」欄（売上用の月・CSV・Excel）を隠す */
 body.installment-management-active .month-filter{display:none}
-@media (max-width: 640px){.im .im-export{margin-left:0}}
+
+.im *{box-sizing:border-box}
+.im [hidden]{display:none!important}   /* ボタンの display 指定より優先して、隠した部品（閲覧のみの人の追加・保存・削除）を確実に隠す */
+.im .im-title{margin:0 0 16px;font-size:24px;font-weight:700;color:var(--im-main);letter-spacing:0}
+.im .im-section-title{margin:0 0 8px;font-size:16px;font-weight:600;color:var(--im-main)}
+.im .im-icon{flex:none;display:block}
+
+/* ボタン（高さ・余白を統一。既存の style.css の青いボタンを打ち消す） */
+.im .im-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--im-h);padding:0 12px;border:1px solid var(--im-line);border-radius:var(--im-r-sm);
+  background:var(--im-white);background-image:none;color:var(--im-text);font:inherit;font-size:13px;font-weight:500;line-height:1;box-shadow:none;cursor:pointer;white-space:nowrap;transition:background-color .12s,border-color .12s}
+.im .im-btn:hover:not(:disabled){background:var(--im-hover);border-color:#CBD5E1}
+.im .im-btn:focus-visible{outline:2px solid #94A3B8;outline-offset:2px}
+.im .im-btn:disabled{opacity:.45;cursor:default}
+.im .im-btn-primary{background:var(--im-main);border-color:var(--im-main);color:#fff;font-weight:600}
+.im .im-btn-primary:hover:not(:disabled){background:#1E293B;border-color:#1E293B}
+.im .im-btn-danger{color:var(--im-alert)}
+.im .im-btn-danger:hover:not(:disabled){background:var(--im-alert-bg);border-color:var(--im-alert-line)}
+
+/* 1. 月の選択と出力 */
+.im .im-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 24px}
+.im .im-monthnav,.im .im-export{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.im .im-month{width:auto;min-width:0;margin:0;height:var(--im-h);padding:0 8px;border:1px solid var(--im-line);border-radius:var(--im-r-sm);background:var(--im-white);color:var(--im-main);font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.im .im-month:focus{outline:2px solid #94A3B8;outline-offset:1px}
+
+/* 表の共通（罫線は行の下だけ。既存の style.css の最小幅1400px・見出しの色などを打ち消す） */
+.im table{width:100%;border-collapse:collapse;border-spacing:0;background:var(--im-white);border-radius:0;box-shadow:none;overflow:visible}
+.im th,.im td{height:44px;padding:0 16px;border:0;border-bottom:1px solid var(--im-line);text-align:left;vertical-align:middle;font-size:14px;color:var(--im-text);background:transparent;white-space:nowrap}
+.im thead th{height:40px;font-size:12px;font-weight:600;color:var(--im-sub);background:var(--im-white);letter-spacing:.02em}
+.im .im-num{text-align:right;font-variant-numeric:tabular-nums}
+.im tbody tr,.im tbody tr:nth-child(even),.im tbody tr:nth-child(odd){background:var(--im-white)}   /* 既存の style.css の縞模様を打ち消す */
+.im .im-placeholder{margin:0;color:var(--im-sub)}
+
+/* 2. 月間集計 */
+.im .im-breakdown{overflow-x:auto;margin:0 0 32px;border:1px solid var(--im-line);border-radius:var(--im-r)}
+.im .im-breakdown-table{min-width:560px!important}
+.im .im-breakdown-table tbody tr:last-child td{border-bottom:0}
+.im .im-breakdown-table td[data-tone]{color:var(--tone)}
+.im .im-breakdown-table tr[aria-current="true"] td{background:#F8FAFC}
+.im .im-breakdown-sum td{font-weight:600;color:var(--im-main);background:#F8FAFC}
+
+/* 3. 区分タブ（アンダーライン。選択中だけ強調） */
+.im .im-tabs{display:flex;gap:24px;overflow-x:auto;border-bottom:1px solid var(--im-line);margin:0 0 16px}
+.im .im-tab{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;border-radius:0;
+  background:transparent;background-image:none;box-shadow:none;color:var(--im-sub);font:inherit;font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
+.im .im-tab:hover:not(:disabled){color:var(--im-main)}
+.im .im-tab[aria-selected="true"]{color:var(--im-main);font-weight:600;border-bottom-color:var(--im-main)}
+.im .im-tab:focus-visible{outline:2px solid #94A3B8;outline-offset:2px}
+.im .im-tab-count{font-size:12px;font-weight:500;color:var(--im-sub);font-variant-numeric:tabular-nums}
+
+/* 4. 追加ボタンの行 */
+.im .im-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;min-height:var(--im-h)}
+.im .im-status{margin:0;color:var(--im-sub);font-size:13px}
+
+/* 5. 案件一覧 */
+.im .im-scroll{overflow-x:auto;border:1px solid var(--im-line);border-radius:var(--im-r);background:var(--im-white)}
+.im .im-scroll table{min-width:880px!important;table-layout:fixed}
+.im .im-col-status{width:112px}.im .im-col-property{width:22%}.im .im-col-customer{width:15%}.im .im-col-staff{width:80px}
+.im .im-col-date{width:112px}.im .im-col-amount{width:136px}.im .im-col-memo{width:auto}
+.im .im-list td{overflow:hidden;text-overflow:ellipsis}
+.im .im-cell-property-name{color:var(--im-main);font-weight:500}
+.im .im-cell-application-date,.im .im-cell-payment-date{font-variant-numeric:tabular-nums}
+.im td.im-amount{color:var(--im-main);font-weight:600}
+.im .im-cell-memo{color:var(--im-sub)}
+.im .im-scroll tbody tr:last-child td{border-bottom:0}
+.im tbody tr.im-row{cursor:pointer;background:var(--im-white)}
+.im tbody tr.im-row:hover td{background:var(--im-hover)}
+.im tbody tr.im-row:focus-visible{outline:2px solid #94A3B8;outline-offset:-2px}
+
+/* 状態のバッジ（色は data-tone で決める。状態が増えても tone を選ぶだけ） */
+.im .im-badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:var(--im-r-sm);border:1px solid var(--tone-line);background:var(--tone-bg);color:var(--tone);font-size:12px;font-weight:600;white-space:nowrap}
+.im .im-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.im [data-tone="ok"]{--tone:var(--im-ok);--tone-bg:var(--im-ok-bg);--tone-line:var(--im-ok-line)}
+.im [data-tone="warn"]{--tone:var(--im-warn);--tone-bg:var(--im-warn-bg);--tone-line:var(--im-warn-line)}
+.im [data-tone="alert"]{--tone:var(--im-alert);--tone-bg:var(--im-alert-bg);--tone-line:var(--im-alert-line)}
+.im [data-tone="info"]{--tone:var(--im-info);--tone-bg:var(--im-info-bg);--tone-line:var(--im-info-line)}
+.im [data-tone="neutral"]{--tone:var(--im-neutral);--tone-bg:var(--im-neutral-bg);--tone-line:var(--im-neutral-line)}
+
+/* 0件のとき */
+.im tr.im-empty td{height:auto;padding:48px 16px;text-align:center;white-space:normal}
+.im tr.im-empty td>*{display:block;margin:0 auto}
+.im .im-empty-icon{width:32px;color:#94A3B8;margin-bottom:8px}
+.im .im-empty-icon .im-icon{width:32px;height:32px}
+.im tr.im-empty strong{color:var(--im-main);font-weight:600;font-size:14px}
+.im .im-empty-hint{margin-top:8px;color:var(--im-sub);font-size:13px}
+
+/* 登録・編集（閲覧のみの詳細も同じ） */
+.im dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;padding:24px;border:1px solid var(--im-line);border-radius:var(--im-r);box-shadow:0 8px 24px rgba(15,23,42,.12);color:var(--im-text);background:var(--im-white)}
+.im dialog::backdrop{background:rgba(15,23,42,.32)}
+.im .im-dialog-title{margin:0 0 16px;font-size:16px;font-weight:600;color:var(--im-main)}
+.im .im-fields{display:grid;gap:16px}
+.im .im-fields label{display:grid;gap:8px;font-size:13px;font-weight:500;color:var(--im-text)}
+.im .im-fields input,.im .im-fields select,.im .im-fields textarea{width:100%;min-height:var(--im-h);padding:8px;border:1px solid var(--im-line);border-radius:var(--im-r-sm);background:var(--im-white);color:var(--im-main);font:inherit;font-size:14px;box-shadow:none}
+.im .im-fields textarea{min-height:80px;resize:vertical}
+.im .im-fields input:focus,.im .im-fields select:focus,.im .im-fields textarea:focus{outline:2px solid #CBD5E1;outline-offset:0;border-color:#94A3B8}
+.im .im-fields :disabled{background:var(--im-bg);color:var(--im-text);opacity:1}
+.im .im-form-status{margin:16px 0 0;color:var(--im-alert);font-size:13px}
+.im .im-form-status:empty{display:none}
+.im .im-dialog-buttons{display:flex;align-items:center;gap:8px;margin-top:24px}
+.im .im-spacer{flex:1}
+
+@media (max-width:640px){
+  .im{padding:16px 16px 32px}
+  .im .im-title{font-size:20px}
+  .im .im-toolbar{margin-bottom:16px}
+  .im .im-breakdown{margin-bottom:24px}
+  .im .im-tabs{gap:16px}
+  .im .im-monthnav .im-btn span{display:none}   /* スマートフォン：前月・翌月・再取得はアイコンだけ */
+  .im .im-monthnav .im-btn{padding:0 8px}
+}
