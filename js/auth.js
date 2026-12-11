@@ -15,12 +15,7 @@ const USER_SETTINGS = {
     roleLabel: "スタッフ"
   },
 
-  "hayasaka@ysr-rs.co.jp": {
-    name: "早坂",
-    role: "member",
-    roleLabel: "スタッフ"
-  },
-
+  // 早坂さんは 2026-12 に退職したため、利用者から外した（担当者名「早坂」は過去の売上の記録として残す）。
   "yoneyama@ysr-rs.co.jp": {
     name: "米山",
     role: "member",
@@ -53,7 +48,7 @@ function getUserSetting(
 
 
 /* =========================
-   許可された4名のログイン判定
+   許可された利用者（吉田・矢部・米山）のログイン判定
 ========================= */
 
 function canUseSalesApp() {
