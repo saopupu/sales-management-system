@@ -6,25 +6,43 @@
     const [y,m] = value.split('-').map(Number), d = new Date(y,m-1+delta,1);
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   }
-  // 着金日が入っていれば着金済み、空なら未着金（金額は円単位の整数。BigIntで誤差なく合計する）
+  // 着金：着金日あり＝着金済み／空＝未着金。振込：振込日あり＝振込済み（振込額も必ず入っている）。
+  // 金額は円単位の整数。BigIntで誤差なく合計する。手数料＝登録金額－振込額（振込済みの案件だけ）
   function totals(rows) {
-    return rows.filter(r=>!r.deleted_at).reduce((sum,r)=>{
-      const n=BigInt(r.amount); sum.registered+=n; sum.count++;
-      if(r.payment_date){sum.paid+=n;sum.paidCount++;}else{sum.unpaid+=n;sum.unpaidCount++;}
-      return sum;
-    },{registered:0n,paid:0n,unpaid:0n,count:0,paidCount:0,unpaidCount:0});
+    return rows.filter(r=>!r.deleted_at).reduce((s,r)=>{
+      const n=BigInt(r.amount), paid=isPaid(r), sent=isTransferred(r), t=sent&&r.transfer_amount!=null?BigInt(r.transfer_amount):0n;
+      s.registered+=n; s.count++;
+      if(paid){s.paid+=n;s.paidCount++;}else{s.unpaid+=n;s.unpaidCount++;}
+      if(sent){s.transferred+=t;s.fee+=n-t;s.transferredCount++;}
+      if(paid&&!sent){s.untransferred+=n;s.untransferredCount++;}   // 未振込：着金済みだが管理会社へ未振込（振り込み漏れに注意）
+      if(sent&&!paid){s.advanced+=t;s.advancedCount++;}             // 立替中：振込済みだが未着金（回収待ち。金額は立て替えた振込額）
+      if(paid&&sent)s.doneCount++;
+      return s;
+    },{registered:0n,paid:0n,unpaid:0n,transferred:0n,fee:0n,untransferred:0n,advanced:0n,count:0,paidCount:0,unpaidCount:0,transferredCount:0,untransferredCount:0,advancedCount:0,doneCount:0});
   }
   const isPaid = row => !!row.payment_date;
-  // 状態：key（判定）・label（表示）・tone（色）。振込日の導入で状態が増えても、ここに足すだけで表示・色が付く
-  const STATUSES = { paid: { label: '着金済み', tone: 'ok' }, unpaid: { label: '未着金', tone: 'warn' } };
-  const statusOf = row => isPaid(row) ? 'paid' : 'unpaid';
+  const isTransferred = row => !!row.transfer_date;
+  // 状態：key（判定）・label（表示）・tone（色）。状態が増えたら、ここに足すだけで表示・色が付く
+  const STATUSES = {
+    pending: { label: '未着金・未振込', tone: 'warn' },
+    untransferred: { label: '未振込', tone: 'alert' },   // 着金済み・未振込 → 振り込み漏れ防止のため目立たせる
+    advanced: { label: '立替中', tone: 'info' },         // 振込済み・未着金 → 回収待ちとして目立たせる
+    done: { label: '完了', tone: 'ok' }
+  };
+  const statusOf = row => isPaid(row) ? (isTransferred(row) ? 'done' : 'untransferred') : (isTransferred(row) ? 'advanced' : 'pending');
+  const feeOf = row => isTransferred(row) && row.transfer_amount != null ? BigInt(row.amount) - BigInt(row.transfer_amount) : null;
   const statusLabel = row => STATUSES[statusOf(row)].label;
   // 月間集計の列：key（totals の項目）・見出し・種類（count＝件数／yen＝金額）・色。振込日の導入で列が増えたらここに足すだけ
+  // countKey がある列は、金額の横に件数も小さく出す
   const BREAKDOWN_COLUMNS = [
     { key: 'count', label: '件数', kind: 'count' },
     { key: 'registered', label: '登録金額', kind: 'yen' },
     { key: 'paid', label: '着金済み', kind: 'yen', tone: 'ok' },
-    { key: 'unpaid', label: '未着金', kind: 'yen', tone: 'warn' }
+    { key: 'unpaid', label: '未着金', kind: 'yen', tone: 'warn' },
+    { key: 'transferred', label: '振込額', kind: 'yen' },
+    { key: 'fee', label: '手数料', kind: 'yen' },
+    { key: 'untransferred', countKey: 'untransferredCount', label: '未振込', kind: 'yen', tone: 'alert' },
+    { key: 'advanced', countKey: 'advancedCount', label: '立替中', kind: 'yen', tone: 'info' }
   ];
   // 線のアイコン（外部から読み込まず、SVG を直接書く。線幅・大きさを統一）
   const ICONS = {
@@ -42,18 +60,20 @@
   // 出力用の行（区分の順、同じ区分の中は登録順）
   function exportRows(rows, month) {
     const live=rows.filter(r=>!r.deleted_at);
-    return categories.flatMap(name=>live.filter(r=>r.category===name)).map(r=>({
+    return categories.flatMap(name=>live.filter(r=>r.category===name)).map(r=>{const fee=feeOf(r);return {
       '管理月':month,'区分':r.category,'状態':statusLabel(r),'物件名':r.property_name??'','お客様名':r.customer_name??'','担当者':r.staff??'',
-      '申請日':r.application_date??'','着金日':r.payment_date??'','金額（円）':String(r.amount),'備考':r.memo??''
-    }));
+      '申請日':r.application_date??'','着金日':r.payment_date??'','振込日':r.transfer_date??'','金額（円）':String(r.amount),
+      '振込額（円）':r.transfer_amount==null?'':String(r.transfer_amount),'手数料（円）':fee===null?'':String(fee),'備考':r.memo??''
+    };});
   }
   // 表計算ソフトで式として実行されないよう、=+-@ などで始まる文字には先頭に ' を付ける（金額は数字だけなので対象外）
+  const MONEY_HEADS = ['金額（円）','振込額（円）','手数料（円）'];
   const safeCell = v => /^[=+\-@\t\r]/.test(v) ? "'"+v : v;
   function toCsv(records) {
     if(!records.length)return '';
     const heads=Object.keys(records[0]);
     const line=values=>values.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',');
-    return '\uFEFF'+[line(heads),...records.map(r=>line(heads.map(h=>h==='金額（円）'?r[h]:safeCell(String(r[h])))))].join('\r\n')+'\r\n';
+    return '\uFEFF'+[line(heads),...records.map(r=>line(heads.map(h=>MONEY_HEADS.includes(h)?r[h]:safeCell(String(r[h])))))].join('\r\n')+'\r\n';
   }
   const KEEP='入力内容は画面に残しています。';
   function saveErrorMessage(error,isNew){
@@ -61,6 +81,7 @@
     if(error?.code==='23505'&&isNew)return '前回の保存で、この案件はすでに登録されていました（二重登録は防止しました）。［閉じる］→［再取得］で一覧を確認してください。';
     if(error?.code==='40001')return `他の端末で変更・削除されたか、前回の保存がすでに反映されています。${KEEP}内容を控えてから［閉じる］→［再取得］で最新の状態を確認してください。`;
     if(error?.code==='42501')return '編集権限がありません。';
+    if(error?.code==='23514'&&/振込/.test(error?.message||''))return `${error.message}。${KEEP}`;
     if(/^(23|22)/.test(error?.code||''))return `入力内容が保存の条件に合いません（担当者・日付・金額などを確認してください）。${KEEP}`;
     return `保存できませんでした：${error?.message||'不明なエラー'} ${KEEP}`;
   }
@@ -88,7 +109,7 @@
 <h3 class="im-section-title">月間集計</h3><div class="im-breakdown"></div>
 <div class="im-tabs" role="tablist" aria-label="管理区分"></div>
 <div class="im-list-head"><p class="im-status" role="status" aria-live="polite"></p><button type="button" class="im-add im-btn im-btn-primary" disabled>${icon('plus')}<span>案件を追加</span></button></div>
-<div class="im-scroll"><table class="im-list"><colgroup><col class="im-col-status"><col class="im-col-property"><col class="im-col-customer"><col class="im-col-staff"><col class="im-col-date"><col class="im-col-date"><col class="im-col-amount"><col class="im-col-memo"></colgroup><thead><tr><th>状態</th><th>物件名</th><th>お客様名</th><th>担当者</th><th>申請日</th><th>着金日</th><th class="im-num">金額</th><th>備考</th></tr></thead><tbody></tbody></table></div>
+<div class="im-scroll"><table class="im-list"><colgroup><col class="im-col-status"><col class="im-col-property"><col class="im-col-customer"><col class="im-col-staff"><col class="im-col-date"><col class="im-col-date"><col class="im-col-date"><col class="im-col-amount"><col class="im-col-amount"><col class="im-col-memo"></colgroup><thead><tr><th>状態</th><th>物件名</th><th>お客様名</th><th>担当者</th><th>申請日</th><th>着金日</th><th>振込日</th><th class="im-num">金額</th><th class="im-num">振込額</th><th>備考</th></tr></thead><tbody></tbody></table></div>
 <dialog><form><h3 class="im-dialog-title">案件の登録・編集</h3><div class="im-fields"></div><p class="im-form-status" role="alert"></p><div class="im-dialog-buttons"><button type="button" class="im-delete im-btn im-btn-danger">削除</button><span class="im-spacer"></span><button type="button" class="im-cancel im-btn">閉じる</button><button type="submit" class="im-save im-btn im-btn-primary">保存</button></div></form></dialog>`;
     host.append(section);
     const $=s=>section.querySelector(s), api=window.InstallmentAPI;
@@ -106,7 +127,7 @@
       for(const r of [...t.rows,{category:'合計',...t.all}]){
         const tr=el('tr',r.category==='合計'?'im-breakdown-sum':'');tr.dataset.category=r.category;if(r.category===category)tr.setAttribute('aria-current','true');
         tr.append(el('td','',r.category));
-        for(const c of BREAKDOWN_COLUMNS){const td=el('td','im-num',c.kind==='count'?`${r[c.key]} 件`:yen(r[c.key]));td.dataset.col=c.key;if(c.tone&&r[c.key])td.dataset.tone=c.tone;tr.append(td);}
+        for(const c of BREAKDOWN_COLUMNS){const td=el('td','im-num',c.kind==='count'?`${r[c.key]} 件`:yen(r[c.key]));td.dataset.col=c.key;if(c.tone&&r[c.key])td.dataset.tone=c.tone;if(c.countKey&&r[c.countKey])td.append(el('span','im-cell-count',`${r[c.countKey]}件`));tr.append(td);}
         tbody.append(tr);
       }
       table.append(thead,tbody);box.append(table);
@@ -128,15 +149,16 @@
         const tr=document.createElement('tr');tr.className='im-row '+(isPaid(row)?'im-paid':'im-unpaid');tr.dataset.status=status;tr.dataset.tone=tone;tr.tabIndex=0;
         tr.title=api.canEdit?'クリックで編集・削除':'クリックで詳細を表示';
         const st=el('td','im-cell-status'),badge=el('span','im-badge',STATUSES[status].label);badge.dataset.tone=tone;st.append(badge);tr.append(st);
-        for(const key of ['property_name','customer_name','staff','application_date','payment_date','amount','memo']){
-          const td=el('td','im-cell-'+key.replace('_','-'),key==='amount'?yen(BigInt(row.amount)):row[key]??'');if(key==='amount')td.classList.add('im-amount','im-num');tr.append(td);
+        for(const key of ['property_name','customer_name','staff','application_date','payment_date','transfer_date','amount','transfer_amount','memo']){
+          const money=key==='amount'||key==='transfer_amount';
+          const td=el('td','im-cell-'+key.replace('_','-'),money?(row[key]==null?'':yen(BigInt(row[key]))):row[key]??'');if(money)td.classList.add('im-amount','im-num');tr.append(td);
         }
         tr.onclick=()=>open(row);
         tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(row);}};
         $('.im-scroll tbody').append(tr);
       }
       if(loaded&&!$('.im-scroll tbody').children.length){
-        const tr=el('tr','im-empty'),td=el('td');td.colSpan=8;
+        const tr=el('tr','im-empty'),td=el('td');td.colSpan=10;
         const ic=el('span','im-empty-icon');ic.innerHTML=icon('inbox');
         td.append(ic,el('strong','',`${Number(month.slice(0,4))}年${Number(month.slice(5,7))}月の「${category}」の案件はありません。`),el('span','im-empty-hint',api.canEdit?'「案件を追加」から登録できます。':'登録された案件がここに表示されます。'));
         tr.append(td);$('.im-scroll tbody').append(tr);
@@ -154,7 +176,7 @@
       const editable=api.canEdit;if(!row&&!editable)return;
       draft={id:row?.id||crypto.randomUUID(),version:row?.version||0,month,category,row:row||null};$('.im-fields').replaceChildren();$('.im-form-status').textContent='';
       $('.im-dialog-title').textContent=!editable?'案件の詳細（閲覧のみ）':row?'案件の編集':'案件の登録';
-      for(const [key,label,type] of [['property_name','物件名','text'],['customer_name','お客様名','text'],['staff','担当者','select'],['application_date','申請日','date'],['payment_date','着金日（未定の場合は空欄）','date'],['amount','金額（円）','number'],['memo','備考','textarea']]){
+      for(const [key,label,type] of [['property_name','物件名','text'],['customer_name','お客様名','text'],['staff','担当者','select'],['application_date','申請日','date'],['payment_date','着金日（お客様からの入金日・未定の場合は空欄）','date'],['amount','金額（円）','number'],['transfer_date','振込日（弊社から管理会社へ振り込んだ日・未定の場合は空欄）','date'],['transfer_amount','振込額（円・登録金額から手数料を引いた額）','number'],['memo','備考','textarea']]){
         const wrapper=document.createElement('label');wrapper.textContent=label;
         const input=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');input.name=key;
         if(type==='select'){
@@ -163,22 +185,35 @@
           for(const name of options){const o=document.createElement('option');o.value=name;o.textContent=name;input.append(o);}
         }
         else if(type!=='textarea')input.type=type;
-        input.required=!['payment_date','memo'].includes(key);
+        input.required=!['payment_date','transfer_date','transfer_amount','memo'].includes(key);
         if(type==='text')input.maxLength=200;
         if(type==='textarea')input.maxLength=10000;
         if(type==='date'){input.min='1900-01-01';input.max='9998-12-31';}
         if(type==='number'){input.min='0';input.max='1000000000000';input.step='1';}
         input.value=row?.[key]??(key==='staff'?staffs[0]:'');input.disabled=!editable;wrapper.append(input);$('.im-fields').append(wrapper);
+        if(key==='transfer_amount')$('.im-fields').append(el('p','im-fee'));
       }
+      updateFee();
       $('.im-save').hidden=!editable;$('.im-delete').hidden=!editable||!row;
       setDialogBusy(false);
       $('dialog').showModal();
     }
+    // 手数料＝登録金額－振込額（入力のたびに表示を更新。保存はしない）
+    function updateFee(){
+      const f=$('form').elements,a=f.amount?.value??'',t=f.transfer_amount?.value??'',box=$('.im-fee');if(!box)return;
+      box.textContent=/^\d+$/.test(a)&&/^\d+$/.test(t)?`手数料：${yen(BigInt(a)-BigInt(t))}（登録金額 − 振込額）`:'手数料：振込額を入力すると自動で計算します';
+    }
+    $('form').addEventListener('input',updateFee);
     function setDialogBusy(on){for(const b of section.querySelectorAll('dialog button'))b.disabled=on;}
     $('form').onsubmit=async e=>{
       e.preventDefault();if(busy||!draft||!api.canEdit)return;
       const values=Object.fromEntries(new FormData($('form')));values.property_name=values.property_name.trim();values.customer_name=values.customer_name.trim();
       if(!values.property_name||!values.customer_name||!/^\d+$/.test(values.amount)){$('.im-form-status').textContent='物件名・お客様名と整数の金額を入力してください。';return;}
+      // 振込日と振込額は両方入力か両方空欄。振込額は0円以上・登録金額以下（DBでも同じ条件で確かめる）
+      if((values.transfer_date==='')!==(values.transfer_amount==='')){$('.im-form-status').textContent='振込日と振込額は、両方入力するか両方空欄にしてください。';return;}
+      if(values.transfer_amount!==''&&(!/^\d+$/.test(values.transfer_amount)||BigInt(values.transfer_amount)>BigInt(values.amount))){$('.im-form-status').textContent='振込額は0円以上、登録金額以下の整数で入力してください。';return;}
+      // 振込日・振込額は常に送る（空欄＝null）
+      values.transfer_date=values.transfer_date||null;values.transfer_amount=values.transfer_amount===''?null:Number(values.transfer_amount);
       values.amount=Number(values.amount);values.payment_date=values.payment_date||null;values.accounting_month=draft.month+'-01';values.category=draft.category;
       busy=true;render();setDialogBusy(true);
       // 同じdraft（同じIDと版）で再送するため、再保存しても二重登録・上書きにならない。
@@ -206,10 +241,12 @@
       const data=exportRows(rows,month);
       if(!data.length){$('.im-status').textContent='この月の案件はありません（出力するデータがありません）。';return;}
       const wb=XLSX.utils.book_new();
-      const list=XLSX.utils.json_to_sheet(data.map(r=>({...r,'金額（円）':Number(r['金額（円）'])})));
-      list['!cols']=[10,14,10,24,16,8,12,12,14,30].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,list,'一覧');
-      const t=categoryTotals(rows),sumRows=[...t.rows,{category:'合計',...t.all}].map(r=>({'区分':r.category,'件数':r.count,'登録金額（円）':Number(r.registered),'着金済み（円）':Number(r.paid),'未着金（円）':Number(r.unpaid)}));
-      const sum=XLSX.utils.json_to_sheet(sumRows);sum['!cols']=[14,8,16,16,16].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,sum,'集計');
+      // 金額の列は計算できる数値で出す（空欄はそのまま空欄）
+      const list=XLSX.utils.json_to_sheet(data.map(r=>{const o={...r};for(const h of MONEY_HEADS)o[h]=r[h]===''?'':Number(r[h]);return o;}));
+      list['!cols']=[10,14,14,24,16,8,12,12,12,14,14,14,30].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,list,'一覧');
+      const t=categoryTotals(rows),sumRows=[...t.rows,{category:'合計',...t.all}].map(r=>({'区分':r.category,'件数':r.count,'登録金額（円）':Number(r.registered),'着金済み（円）':Number(r.paid),'未着金（円）':Number(r.unpaid),
+        '振込額（円）':Number(r.transferred),'手数料（円）':Number(r.fee),'未振込（件）':r.untransferredCount,'未振込（円）':Number(r.untransferred),'立替中（件）':r.advancedCount,'立替中（円）':Number(r.advanced),'完了（件）':r.doneCount}));
+      const sum=XLSX.utils.json_to_sheet(sumRows);sum['!cols']=[14,8,16,16,16,16,14,12,16,12,16,10].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,sum,'集計');
       XLSX.writeFile(wb,`分割管理_${month}.xlsx`);$('.im-status').textContent=`${month} の分割管理（${data.length}件）をExcelで出力しました。`;
     };
     $('.im-cancel').onclick=close;

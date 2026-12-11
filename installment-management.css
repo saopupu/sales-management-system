@@ -51,7 +51,10 @@ body.installment-management-active .month-filter{display:none}
 
 /* 2. 月間集計 */
 .im .im-breakdown{overflow-x:auto;margin:0 0 32px;border:1px solid var(--im-line);border-radius:var(--im-r)}
-.im .im-breakdown-table{min-width:560px!important}
+.im .im-breakdown-table{min-width:960px!important}
+.im .im-cell-count{display:block;font-size:12px;font-weight:500;color:var(--im-sub);line-height:1.2}   /* 未振込・立替中の件数（金額の下に小さく） */
+.im .im-breakdown-table td{height:auto;padding-top:12px;padding-bottom:12px}
+.im .im-fee{margin:-8px 0 0;font-size:13px;color:var(--im-sub);font-variant-numeric:tabular-nums}
 .im .im-breakdown-table tbody tr:last-child td{border-bottom:0}
 .im .im-breakdown-table td[data-tone]{color:var(--tone)}
 .im .im-breakdown-table tr[aria-current="true"] td{background:#F8FAFC}
@@ -72,12 +75,13 @@ body.installment-management-active .month-filter{display:none}
 
 /* 5. 案件一覧 */
 .im .im-scroll{overflow-x:auto;border:1px solid var(--im-line);border-radius:var(--im-r);background:var(--im-white)}
-.im .im-scroll table{min-width:880px!important;table-layout:fixed}
-.im .im-col-status{width:112px}.im .im-col-property{width:22%}.im .im-col-customer{width:15%}.im .im-col-staff{width:80px}
-.im .im-col-date{width:112px}.im .im-col-amount{width:136px}.im .im-col-memo{width:auto}
+.im .im-scroll table{min-width:1120px!important;table-layout:fixed}
+.im .im-col-status{width:128px}.im .im-col-property{width:18%}.im .im-col-customer{width:12%}.im .im-col-staff{width:76px}
+.im .im-col-date{width:108px}.im .im-col-amount{width:124px}.im .im-col-memo{width:auto}
 .im .im-list td{overflow:hidden;text-overflow:ellipsis}
 .im .im-cell-property-name{color:var(--im-main);font-weight:500}
-.im .im-cell-application-date,.im .im-cell-payment-date{font-variant-numeric:tabular-nums}
+.im .im-cell-application-date,.im .im-cell-payment-date,.im .im-cell-transfer-date{font-variant-numeric:tabular-nums}
+.im td.im-cell-transfer-amount{color:var(--im-text);font-weight:500}
 .im td.im-amount{color:var(--im-main);font-weight:600}
 .im .im-cell-memo{color:var(--im-sub)}
 .im .im-scroll tbody tr:last-child td{border-bottom:0}
