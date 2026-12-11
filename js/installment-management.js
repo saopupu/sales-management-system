@@ -1,17 +1,41 @@
 (() => {
   const categories = ['クレジットカード','ポケットカード','現金受領','スムーズ','その他'];
-  // 担当者は3名のみ。早坂は閲覧専用の利用者で、担当者には選べない（SQLのCHECKと一致させる）。
+  // 担当者は3名のみ。閲覧専用の利用者は担当者には選べない（SQLのCHECKと一致させる）。
   const staffs = ['吉田','矢部','米山'];
   function nextMonth(value, delta) {
     const [y,m] = value.split('-').map(Number), d = new Date(y,m-1+delta,1);
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
   }
+  // 着金日が入っていれば着金済み、空なら未着金（金額は円単位の整数。BigIntで誤差なく合計する）
   function totals(rows) {
     return rows.filter(r=>!r.deleted_at).reduce((sum,r)=>{
-      const n=BigInt(r.amount); sum.registered+=n;
+      const n=BigInt(r.amount); sum.registered+=n; sum.count++;
       if(r.payment_date)sum.paid+=n;else sum.unpaid+=n;
       return sum;
-    },{registered:0n,paid:0n,unpaid:0n});
+    },{registered:0n,paid:0n,unpaid:0n,count:0});
+  }
+  const isPaid = row => !!row.payment_date;
+  const statusLabel = row => isPaid(row) ? '着金済み' : '未着金';
+  // 5区分それぞれの集計と、全区分の合計
+  function categoryTotals(rows) {
+    const live=rows.filter(r=>!r.deleted_at);
+    return { rows: categories.map(name=>({category:name,...totals(live.filter(r=>r.category===name))})), all: totals(live) };
+  }
+  // 出力用の行（区分の順、同じ区分の中は登録順）
+  function exportRows(rows, month) {
+    const live=rows.filter(r=>!r.deleted_at);
+    return categories.flatMap(name=>live.filter(r=>r.category===name)).map(r=>({
+      '管理月':month,'区分':r.category,'状態':statusLabel(r),'物件名':r.property_name??'','お客様名':r.customer_name??'','担当者':r.staff??'',
+      '申請日':r.application_date??'','着金日':r.payment_date??'','金額（円）':String(r.amount),'備考':r.memo??''
+    }));
+  }
+  // 表計算ソフトで式として実行されないよう、=+-@ などで始まる文字には先頭に ' を付ける（金額は数字だけなので対象外）
+  const safeCell = v => /^[=+\-@\t\r]/.test(v) ? "'"+v : v;
+  function toCsv(records) {
+    if(!records.length)return '';
+    const heads=Object.keys(records[0]);
+    const line=values=>values.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',');
+    return '﻿'+[line(heads),...records.map(r=>line(heads.map(h=>h==='金額（円）'?r[h]:safeCell(String(r[h])))))].join('\r\n')+'\r\n';
   }
   const KEEP='入力内容は画面に残しています。';
   function saveErrorMessage(error,isNew){
@@ -28,7 +52,7 @@
     if(error?.code==='42501')return '削除権限がありません。';
     return `削除できませんでした：${error?.message||'不明なエラー'}`;
   }
-  window.InstallmentMath={nextMonth,totals,staffs:[...staffs],saveErrorMessage,removeErrorMessage};
+  window.InstallmentMath={nextMonth,totals,categoryTotals,exportRows,toCsv,statusLabel,categories:[...categories],staffs:[...staffs],saveErrorMessage,removeErrorMessage};
   document.addEventListener('DOMContentLoaded',()=>{
     // 機能オフのときは、メニュー・画面・画面切替の登録をすべて行わない。
     if(window.HimenaviInstallmentEnabled!==true)return;
@@ -40,36 +64,63 @@
       const label=document.createElement('span');label.textContent='　分割管理';link.append(label);salesLink.after(link);
     }
     const section=document.createElement('section');section.id='installmentManagementSection';section.className='im card system-view-hidden';
-    section.innerHTML=`<h2>分割管理</h2><p>手入力専用。着金日が入力されている案件を着金済みとして集計します。</p><div class="im-toolbar"><button type="button" class="im-prev">前月</button><label>管理月 <input type="month" class="im-month" required min="1900-01" max="9998-12"></label><button type="button" class="im-next">翌月</button><button type="button" class="im-refresh">再取得</button></div><h3>月間集計（全5区分）</h3><div class="im-month-total"></div><div class="im-tabs" role="tablist" aria-label="管理区分"></div><h3 class="im-category-title"></h3><div class="im-category-total"></div><p class="im-status" role="status" aria-live="polite"></p><button type="button" class="im-add" disabled>案件を追加</button><div class="im-scroll"><table><thead><tr><th>物件名</th><th>お客様名</th><th>担当者</th><th>申請日</th><th>着金日</th><th>金額</th><th>備考</th><th>操作</th></tr></thead><tbody></tbody></table></div><dialog><form><h3>案件の登録・編集</h3><div class="im-fields"></div><p class="im-form-status" role="alert"></p><button type="submit">保存</button><button type="button" class="im-cancel">閉じる</button></form></dialog>`;
+    section.innerHTML=`<h2>分割管理</h2><p>手入力専用。着金日が入力されている案件を「着金済み」、空欄の案件を「未着金」として集計します。行をクリックすると編集・削除できます。</p>
+<div class="im-toolbar"><button type="button" class="im-prev">前月</button><label>管理月 <input type="month" class="im-month" required min="1900-01" max="9998-12"></label><button type="button" class="im-next">翌月</button><button type="button" class="im-refresh">再取得</button><span class="im-export"><button type="button" class="im-csv">CSV出力</button><button type="button" class="im-excel">Excel出力</button></span></div>
+<h3>月間集計（全5区分）</h3><div class="im-month-total"></div><div class="im-breakdown"></div>
+<div class="im-tabs" role="tablist" aria-label="管理区分"></div><h3 class="im-category-title"></h3><div class="im-category-total"></div>
+<p class="im-status" role="status" aria-live="polite"></p><button type="button" class="im-add" disabled>案件を追加</button>
+<div class="im-scroll"><table><thead><tr><th>状態</th><th>物件名</th><th>お客様名</th><th>担当者</th><th>申請日</th><th>着金日</th><th>金額</th><th>備考</th></tr></thead><tbody></tbody></table></div>
+<dialog><form><h3 class="im-dialog-title">案件の登録・編集</h3><div class="im-fields"></div><p class="im-form-status" role="alert"></p><div class="im-dialog-buttons"><button type="submit" class="im-save">保存</button><button type="button" class="im-cancel">閉じる</button><button type="button" class="im-delete">削除</button></div></form></dialog>`;
     host.append(section);
     const $=s=>section.querySelector(s), api=window.InstallmentAPI;
-    const today=new Date();let month=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`, category=categories[0], rows=[], loaded=false, busy=false, sequence=0, draft=null;
+    const today=new Date();let month=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`, category=categories[0], rows=[], loaded=false, busy=false, sequence=0, draft=null, syncedFromTop=false, visible=false;
     $('.im-month').value=month;
+    const yen=n=>n.toLocaleString('ja-JP')+' 円';
     function summary(target,data){
       target.replaceChildren();const sum=totals(data);
       for(const [key,label] of [['registered','登録金額合計'],['paid','着金済み合計'],['unpaid','未着金合計']]){
-        const item=document.createElement('p');item.textContent=`${label}：${sum[key].toLocaleString('ja-JP')} 円`;target.append(item);
+        const item=document.createElement('p');item.className='im-sum im-sum-'+key;item.textContent=`${label}：${yen(sum[key])}`;target.append(item);
       }
+    }
+    // 月間集計の5区分の内訳表（件数・登録金額・着金済み・未着金）
+    function breakdown(){
+      const box=$('.im-breakdown');box.replaceChildren();if(!loaded)return;
+      const t=categoryTotals(rows),table=document.createElement('table');table.className='im-breakdown-table';
+      const head=document.createElement('tr');for(const h of ['区分','件数','登録金額','着金済み','未着金']){const th=document.createElement('th');th.textContent=h;head.append(th);}
+      const thead=document.createElement('thead');thead.append(head);const tbody=document.createElement('tbody');
+      for(const r of [...t.rows,{category:'合計',...t.all}]){
+        const tr=document.createElement('tr');if(r.category==='合計')tr.className='im-breakdown-sum';
+        for(const v of [r.category,r.count+' 件',yen(r.registered),yen(r.paid),yen(r.unpaid)]){const td=document.createElement('td');td.textContent=v;tr.append(td);}
+        tbody.append(tr);
+      }
+      table.append(thead,tbody);box.append(table);
     }
     function render(){
       $('.im-tabs').replaceChildren();
-      for(const name of categories){const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(name===category));b.textContent=name;b.disabled=busy;b.onclick=()=>{category=name;render();};$('.im-tabs').append(b);}
+      for(const name of categories){
+        const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.setAttribute('aria-selected',String(name===category));
+        b.textContent=loaded?`${name}（${rows.filter(r=>r.category===name&&!r.deleted_at).length}）`:name;b.dataset.category=name;b.disabled=busy;b.onclick=()=>{category=name;render();};$('.im-tabs').append(b);
+      }
       $('.im-category-title').textContent=category;
       if(loaded){summary($('.im-month-total'),rows);summary($('.im-category-total'),rows.filter(r=>r.category===category));}
       else for(const target of [$('.im-month-total'),$('.im-category-total')])target.textContent='未取得';
+      breakdown();
       $('.im-add').disabled=busy||!loaded||!api.canEdit;
       for(const s of ['.im-prev','.im-next','.im-month','.im-refresh'])$(s).disabled=busy;
-      $('tbody').replaceChildren();
+      for(const s of ['.im-csv','.im-excel'])$(s).disabled=busy||!loaded;
+      $('.im-scroll tbody').replaceChildren();
       for(const row of rows.filter(r=>r.category===category&&!r.deleted_at)){
-        const tr=document.createElement('tr');
+        const tr=document.createElement('tr');tr.className='im-row '+(isPaid(row)?'im-paid':'im-unpaid');tr.tabIndex=0;
+        tr.title=api.canEdit?'クリックで編集・削除':'クリックで詳細を表示';
+        const st=document.createElement('td');const badge=document.createElement('span');badge.className='im-badge';badge.textContent=statusLabel(row);st.append(badge);tr.append(st);
         for(const key of ['property_name','customer_name','staff','application_date','payment_date','amount','memo']){
-          const td=document.createElement('td');td.textContent=key==='amount'?BigInt(row.amount).toLocaleString('ja-JP')+' 円':row[key]??'';tr.append(td);
+          const td=document.createElement('td');td.textContent=key==='amount'?yen(BigInt(row.amount)):row[key]??'';if(key==='amount')td.className='im-amount';tr.append(td);
         }
-        const td=document.createElement('td');
-        for(const [label,action] of [['編集',()=>open(row)],['削除',()=>remove(row)]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=busy||!api.canEdit;b.onclick=action;td.append(b);}
-        tr.append(td);$('tbody').append(tr);
+        tr.onclick=()=>open(row);
+        tr.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(row);}};
+        $('.im-scroll tbody').append(tr);
       }
-      if(loaded&&!$('tbody').children.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=8;td.textContent='この月・区分の案件はありません。';tr.append(td);$('tbody').append(tr);}
+      if(loaded&&!$('.im-scroll tbody').children.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=8;td.textContent='この月・区分の案件はありません。';tr.append(td);$('.im-scroll tbody').append(tr);}
     }
     async function load(){
       const request=++sequence;rows=[];loaded=false;api.reset();render();$('.im-status').textContent='取得中…';
@@ -79,8 +130,10 @@
     }
     function close(){if(busy)return;draft=null;$('dialog').close();}
     function open(row){
-      if(!api.canEdit||busy)return;
-      draft={id:row?.id||crypto.randomUUID(),version:row?.version||0,month,category};$('.im-fields').replaceChildren();$('.im-form-status').textContent='';
+      if(busy)return;
+      const editable=api.canEdit;if(!row&&!editable)return;
+      draft={id:row?.id||crypto.randomUUID(),version:row?.version||0,month,category,row:row||null};$('.im-fields').replaceChildren();$('.im-form-status').textContent='';
+      $('.im-dialog-title').textContent=!editable?'案件の詳細（閲覧のみ）':row?'案件の編集':'案件の登録';
       for(const [key,label,type] of [['property_name','物件名','text'],['customer_name','お客様名','text'],['staff','担当者','select'],['application_date','申請日','date'],['payment_date','着金日（未定の場合は空欄）','date'],['amount','金額（円）','number'],['memo','備考','textarea']]){
         const wrapper=document.createElement('label');wrapper.textContent=label;
         const input=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');input.name=key;
@@ -95,33 +148,67 @@
         if(type==='textarea')input.maxLength=10000;
         if(type==='date'){input.min='1900-01-01';input.max='9998-12-31';}
         if(type==='number'){input.min='0';input.max='1000000000000';input.step='1';}
-        input.value=row?.[key]??(key==='staff'?staffs[0]:'');wrapper.append(input);$('.im-fields').append(wrapper);
+        input.value=row?.[key]??(key==='staff'?staffs[0]:'');input.disabled=!editable;wrapper.append(input);$('.im-fields').append(wrapper);
       }
+      $('.im-save').hidden=!editable;$('.im-delete').hidden=!editable||!row;
+      setDialogBusy(false);
       $('dialog').showModal();
     }
+    function setDialogBusy(on){for(const b of section.querySelectorAll('dialog button'))b.disabled=on;}
     $('form').onsubmit=async e=>{
       e.preventDefault();if(busy||!draft||!api.canEdit)return;
       const values=Object.fromEntries(new FormData($('form')));values.property_name=values.property_name.trim();values.customer_name=values.customer_name.trim();
       if(!values.property_name||!values.customer_name||!/^\d+$/.test(values.amount)){$('.im-form-status').textContent='物件名・お客様名と整数の金額を入力してください。';return;}
       values.amount=Number(values.amount);values.payment_date=values.payment_date||null;values.accounting_month=draft.month+'-01';values.category=draft.category;
-      busy=true;render();$('form button[type="submit"]').disabled=true;
+      busy=true;render();setDialogBusy(true);
       // 同じdraft（同じIDと版）で再送するため、再保存しても二重登録・上書きにならない。
       try{await api.save(draft.id,draft.version,values);busy=false;close();await load();}
       catch(error){$('.im-form-status').textContent=saveErrorMessage(error,draft.version===0);}
-      finally{busy=false;$('form button[type="submit"]').disabled=false;render();}
+      finally{busy=false;setDialogBusy(false);render();}
     };
-    async function remove(row){
-      if(busy||!api.canEdit||!confirm(`${row.property_name} を削除しますか？`))return;
-      busy=true;render();let message='';
+    // 削除は編集画面の中から、確認してから行う
+    $('.im-delete').onclick=async()=>{
+      const row=draft?.row;if(busy||!row||!api.canEdit||!confirm(`${row.property_name} を削除しますか？`))return;
+      busy=true;render();setDialogBusy(true);let message='';
       try{await api.remove(row.id,row.version);}catch(e){message=removeErrorMessage(e);}
-      busy=false;await load();if(message)$('.im-status').textContent=message;render();
-    }
+      busy=false;setDialogBusy(false);close();await load();if(message)$('.im-status').textContent=message;render();
+    };
+    // CSV／Excel：表示中の管理月の全5区分を出力する（画面に取得済みのデータだけを使い、どこにも送信しない）
+    function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+    $('.im-csv').onclick=()=>{
+      if(!loaded||busy)return;const data=exportRows(rows,month);
+      if(!data.length){$('.im-status').textContent='この月の案件はありません（出力するデータがありません）。';return;}
+      download(new Blob([toCsv(data)],{type:'text/csv;charset=utf-8'}),`分割管理_${month}.csv`);$('.im-status').textContent=`${month} の分割管理（${data.length}件）をCSVで出力しました。`;
+    };
+    $('.im-excel').onclick=()=>{
+      if(!loaded||busy)return;
+      if(typeof XLSX==='undefined'){$('.im-status').textContent='Excel出力の準備ができていません。ページを再読み込みしてから、もう一度お試しください。';return;}
+      const data=exportRows(rows,month);
+      if(!data.length){$('.im-status').textContent='この月の案件はありません（出力するデータがありません）。';return;}
+      const wb=XLSX.utils.book_new();
+      const list=XLSX.utils.json_to_sheet(data.map(r=>({...r,'金額（円）':Number(r['金額（円）'])})));
+      list['!cols']=[10,14,10,24,16,8,12,12,14,30].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,list,'一覧');
+      const t=categoryTotals(rows),sumRows=[...t.rows,{category:'合計',...t.all}].map(r=>({'区分':r.category,'件数':r.count,'登録金額（円）':Number(r.registered),'着金済み（円）':Number(r.paid),'未着金（円）':Number(r.unpaid)}));
+      const sum=XLSX.utils.json_to_sheet(sumRows);sum['!cols']=[14,8,16,16,16].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,sum,'集計');
+      XLSX.writeFile(wb,`分割管理_${month}.xlsx`);$('.im-status').textContent=`${month} の分割管理（${data.length}件）をExcelで出力しました。`;
+    };
     $('.im-cancel').onclick=close;
     $('dialog').addEventListener('cancel',e=>{if(busy)e.preventDefault();else draft=null;});
     function change(value){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(value)||value<'1900-01'||value>'9998-12'){$('.im-month').value=month;return;}month=value;$('.im-month').value=month;load();}
     $('.im-prev').onclick=()=>change(nextMonth(month,-1));$('.im-next').onclick=()=>change(nextMonth(month,1));$('.im-month').onchange=()=>change($('.im-month').value);$('.im-refresh').onclick=load;$('.im-add').onclick=()=>open(null);
     document.addEventListener('sales-permissions-changed',()=>{sequence++;api.reset();rows=[];loaded=false;draft=null;$('dialog').close();render();if(!section.classList.contains('system-view-hidden'))load();});
-    new MutationObserver(()=>{if(!section.classList.contains('system-view-hidden'))load();}).observe(section,{attributes:true,attributeFilter:['class']});
+    // 分割管理を開いている間は、画面上部の「表示月」欄（売上用）を隠し、月の操作を「管理月」に一本化する。
+    // 開いた最初の1回だけ、管理月を上部の表示月に合わせる。
+    new MutationObserver(()=>{
+      const now=!section.classList.contains('system-view-hidden');
+      document.body.classList.toggle('installment-management-active',now);
+      if(now&&!visible){
+        const top=document.getElementById('monthFilter');
+        if(!syncedFromTop){syncedFromTop=true;if(top&&/^\d{4}-(0[1-9]|1[0-2])$/.test(top.value)&&top.value>='1900-01'&&top.value<='9998-12'){month=top.value;$('.im-month').value=month;}}
+        visible=true;load();
+      }
+      if(!now)visible=false;
+    }).observe(section,{attributes:true,attributeFilter:['class']});
     render();
   });
 })();

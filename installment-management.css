@@ -3,3 +3,23 @@
 .im .im-scroll{overflow:auto}.im table{width:100%;border-collapse:collapse}.im th,.im td{padding:10px;border-bottom:1px solid #ddd;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;min-width:90px}
 .im dialog{width:min(600px,90vw);max-height:85vh;overflow:auto;border:1px solid #ccc;border-radius:12px}.im dialog::backdrop{background:#0006}
 .im .im-fields{display:grid;gap:12px}.im .im-fields label{display:grid;gap:4px}.im .im-fields input,.im .im-fields select,.im .im-fields textarea{width:100%;box-sizing:border-box;padding:8px}.im .im-form-status{color:#a11}.im button{cursor:pointer}.im button:disabled{cursor:default;opacity:.5}
+/* 2026-12 追加：出力ボタン・5区分の内訳・状態の表示・行クリック・削除ボタン */
+.im .im-export{display:inline-flex;gap:8px;margin-left:auto}
+/* 既存の style.css は表全体に最小幅1400pxを付けているため、分割管理の表だけ画面幅に合わせる（狭い画面では横スクロール） */
+.im .im-scroll table{min-width:880px!important}
+.im .im-breakdown-table{min-width:520px!important}
+.im .im-breakdown{overflow:auto;margin:0 0 16px}
+.im .im-breakdown-table th,.im .im-breakdown-table td{padding:6px 10px;min-width:70px}
+.im .im-breakdown-table td:not(:first-child),.im .im-breakdown-table th:not(:first-child),.im td.im-amount,.im .im-scroll th:nth-child(7){text-align:right}
+.im .im-breakdown-sum td{font-weight:700;border-top:2px solid #999}
+.im tbody tr.im-row{cursor:pointer}
+.im tbody tr.im-row:hover,.im tbody tr.im-row:focus{outline:2px solid #164e63;outline-offset:-2px}
+.im tbody tr.im-unpaid{background:#fff4e5}
+.im .im-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.im tr.im-paid .im-badge{background:#e6f4ea;color:#14532d}
+.im tr.im-unpaid .im-badge{background:#fde2c4;color:#7c2d12}
+.im .im-dialog-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.im .im-dialog-buttons .im-delete{margin-left:auto;background:#b91c1c;color:#fff}
+/* 分割管理を開いている間は、画面上部の「表示月」欄（売上用の月・CSV・Excel）を隠す */
+body.installment-management-active .month-filter{display:none}
+@media (max-width: 640px){.im .im-export{margin-left:0}}
