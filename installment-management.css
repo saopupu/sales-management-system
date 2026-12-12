@@ -75,7 +75,7 @@ body.installment-management-active .month-filter{display:none}
 
 /* 5. 案件一覧 */
 .im .im-scroll{overflow-x:auto;border:1px solid var(--im-line);border-radius:var(--im-r);background:var(--im-white)}
-.im .im-scroll table{min-width:1120px!important;table-layout:fixed}
+.im .im-scroll table{min-width:1192px!important;table-layout:fixed}
 .im .im-col-status{width:128px}.im .im-col-property{width:18%}.im .im-col-customer{width:12%}.im .im-col-staff{width:76px}
 .im .im-col-date{width:108px}.im .im-col-amount{width:124px}.im .im-col-memo{width:auto}
 .im .im-list td{overflow:hidden;text-overflow:ellipsis}
@@ -120,6 +120,55 @@ body.installment-management-active .month-filter{display:none}
 .im .im-form-status:empty{display:none}
 .im .im-dialog-buttons{display:flex;align-items:center;gap:8px;margin-top:24px}
 .im .im-spacer{flex:1}
+
+/* 添付書類（一覧の件数・編集画面の添付欄・閲覧用の画面・容量の警告） */
+.im .im-col-attach{width:72px}
+.im td.im-cell-attach{padding:0 8px;text-align:center;color:var(--im-sub)}
+.im .im-attach-count{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:1px solid var(--im-line);border-radius:var(--im-r-sm);background:var(--im-white);background-image:none;box-shadow:none;
+  color:var(--im-main);font:inherit;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1;cursor:pointer}
+.im .im-attach-count .im-icon{width:14px;height:14px;color:var(--im-sub)}
+.im .im-attach-count:hover{background:var(--im-hover);border-color:#CBD5E1}
+.im .im-attach-count:focus-visible{outline:2px solid #94A3B8;outline-offset:2px}
+.im .im-storage-warn,.im .im-attach-warn{margin:0 0 16px;padding:8px 12px;border:1px solid var(--im-warn-line);border-radius:var(--im-r-sm);background:var(--im-warn-bg);color:var(--im-warn);font-size:13px}
+.im .im-attach{display:grid;gap:8px}
+.im .im-attach-label{font-size:13px;font-weight:500;color:var(--im-text)}
+.im .im-attach-warn{margin:0}
+.im .im-drop{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:16px;border:1px dashed #CBD5E1;border-radius:var(--im-r-sm);background:var(--im-bg);text-align:center;color:var(--im-sub);font-size:13px}
+.im .im-drop.im-drop-over{border-color:var(--im-main);background:var(--im-hover);color:var(--im-main)}
+.im .im-drop.im-drop-disabled{opacity:.6}
+.im .im-drop-icon{color:#94A3B8}
+.im .im-drop-hint{flex-basis:100%;font-size:12px;color:var(--im-sub)}
+.im .im-attach-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.im .im-attach-list{display:grid;gap:0;margin:0;padding:0;list-style:none;border:1px solid var(--im-line);border-radius:var(--im-r-sm);background:var(--im-white)}
+.im .im-attach-list:empty{display:none}
+.im .im-attach-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:44px;padding:6px 8px 6px 12px;border-bottom:1px solid var(--im-line);font-size:13px}
+.im .im-attach-item:last-child{border-bottom:0}
+.im .im-attach-icon{color:#94A3B8}
+.im .im-attach-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--im-main);font-weight:500}
+.im .im-attach-size{color:var(--im-sub);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.im .im-attach-actions{display:flex;gap:4px;justify-content:flex-end}
+.im .im-attach-note{grid-column:2/-1;grid-row:2;font-size:12px;color:var(--im-sub)}
+.im .im-attach-pending[data-state="failed"] .im-attach-note,.im .im-attach-pending[data-state="failed"] .im-attach-icon{color:var(--im-alert)}
+.im .im-attach-pending .im-attach-actions{grid-column:4;grid-row:1}
+.im .im-attach-empty{padding:12px;color:var(--im-sub);font-size:13px}
+.im .im-attach-status{margin:0;color:var(--im-sub);font-size:13px}
+.im .im-attach-status:empty{display:none}
+.im .im-btn.im-btn-sm{height:30px;padding:0 8px;gap:4px;font-size:12px}
+.im .im-btn-sm .im-icon{width:14px;height:14px}
+.im .im-viewer-sub{margin:-8px 0 16px;color:var(--im-sub);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.im thead th.im-th-attach{text-align:center}
+/* 編集画面の添付：1行目にファイル名と容量、2行目にボタン（ファイル名が途中で切れないように） */
+.im .im-edit .im-attach-item{grid-template-columns:auto minmax(0,1fr) auto;row-gap:4px;padding-top:8px;padding-bottom:8px}
+.im .im-edit .im-attach-item .im-attach-actions{grid-column:2/-1;grid-row:auto;justify-content:flex-end}
+.im .im-edit .im-attach-note{grid-column:2/-1;grid-row:auto}
+
+@media (max-width:640px){
+  .im .im-drop-text{display:none}   /* スマートフォン：ドラッグ＆ドロップの案内は出さず、ファイル選択を中心にする */
+  .im .im-attach-item{grid-template-columns:auto minmax(0,1fr) auto}
+  .im .im-attach-item .im-attach-actions,.im .im-attach-pending .im-attach-actions{grid-column:1/-1;grid-row:auto;justify-content:flex-start}
+  .im .im-attach-note{grid-column:1/-1;grid-row:auto}
+}
+@media (hover:none){.im .im-drop-text{display:none}}
 
 @media (max-width:640px){
   .im{padding:16px 16px 32px}
