@@ -20,8 +20,23 @@ const USER_SETTINGS = {
     name: "米山",
     role: "member",
     roleLabel: "スタッフ"
+  },
+
+  // 税理士（2026-12 追加）：売上管理・分割管理だけを閲覧する。メニューは2つだけ表示（limitedMenu）。
+  // 編集できる人の一覧（canEditSalesManagement）には入れないので、画面は閲覧のみになる。
+  "sasaki@rp-tax.com": {
+    name: "佐々木先生",
+    nameSuffix: "",
+    role: "accountant",
+    roleLabel: "税理士",
+    limitedMenu: true
   }
 };
+
+// メニュー限定の利用者（税理士）か。表示できる画面は売上管理・分割管理だけ（navigation.js が使う）
+function isLimitedMenuUser() {
+  return Boolean(currentLoginUser && currentLoginUser.limitedMenu);
+}
 
 let currentLoginUser = null;
 
@@ -169,7 +184,7 @@ function showAppScreen(
   if (userName) {
     userName.textContent =
       currentLoginUser.name +
-      "さん";
+      (currentLoginUser.nameSuffix ?? "さん");
   }
 
   if (userRole) {
@@ -234,6 +249,12 @@ function applyUserPermissions() {
   document.body.classList.toggle(
     "viewer-mode",
     !canUseSalesApp()
+  );
+
+  // 税理士だけ：売上管理・分割管理以外のメニューを隠す（style.css）
+  document.body.classList.toggle(
+    "limited-menu",
+    isLimitedMenuUser()
   );
 }
 

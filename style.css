@@ -12124,3 +12124,8 @@ td:nth-child(2) {
 #salesListSection .table-wrap tbody .case-row.status-契約予定 td:nth-child(2) {
   background: #fce4ec !important;
 }
+
+/* 税理士（メニュー限定）でログインしたときだけ：売上管理・分割管理以外のメニューを隠す（PC・スマホ共通）。スタッフには影響しない */
+body.limited-menu .sidebar-link[data-view]:not([data-view="salesManagement"]):not([data-view="installmentManagement"]) {
+  display: none !important;
+}

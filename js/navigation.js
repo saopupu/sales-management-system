@@ -53,6 +53,17 @@ function showSystemView(
   viewName
 ) {
   if (typeof canUseSalesApp !== "function" || !canUseSalesApp()) return;
+
+  // 税理士（メニュー限定）は売上管理・分割管理だけ。それ以外を開こうとしたら売上管理にする
+  // （ログイン直後・前回開いていた画面の復元もここを通るため、最初は売上管理が表示される）
+  if (
+    typeof isLimitedMenuUser === "function" &&
+    isLimitedMenuUser() &&
+    !["salesManagement", "installmentManagement"].includes(viewName)
+  ) {
+    viewName = "salesManagement";
+  }
+
   const selectedView =
     SYSTEM_VIEW_SECTIONS[
       viewName
