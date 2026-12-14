@@ -128,9 +128,10 @@
     // 開く・ダウンロード用の一時URL（60秒だけ有効）。download=true なら元のファイル名で保存される
     async url(att, download) {
       if (!allowed()) throw failure('利用権限がありません。', 'not-sent');
-      const res = await storage().createSignedUrl(att.object_path, 60, download ? { download: att.file_name } : undefined);
+      const res = await storage().createSignedUrl(att.object_path, 60);
       if (res?.error || !res?.data?.signedUrl) throw Error('ファイルを開けませんでした（削除されたか、権限がありません）。');
-      return res.data.signedUrl;
+      // ダウンロード時の名前は自分で付ける（supabase-js の download オプションは版によって名前を二重に符号化し、日本語名・拡張子が崩れるため）
+      return download ? res.data.signedUrl + (res.data.signedUrl.includes('?') ? '&' : '?') + 'download=' + encodeURIComponent(att.file_name) : res.data.signedUrl;
     }
   };
 })();
