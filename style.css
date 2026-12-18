@@ -735,6 +735,14 @@ tr:hover {
   font-size: 18px;
 }
 
+/* 担当者分析：数字の下の小さな説明（何を数えたか） */
+.staff-mini-grid p small {
+  margin: 2px 0 0;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .staff-card hr {
   margin: 16px 0;
   border: none;

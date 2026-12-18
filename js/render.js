@@ -337,6 +337,20 @@ function getMonthlyApplicationData(selectedMonth) {
   });
 }
 
+// 契約件数・売上用：選択月が契約月（契約日、未定は契約予定月）の案件を取得。
+// 検索欄の文字では絞り込まない（担当者分析の集計用）
+function getContractMonthData(selectedMonth) {
+  const allData = getSalesData();
+
+  if (!selectedMonth) {
+    return allData;
+  }
+
+  return allData.filter(function (sale) {
+    return getCaseMonth(sale) === selectedMonth;
+  });
+}
+
 // パーセント計算
 function calculateRate(numerator, denominator) {
   if (!denominator) {
@@ -682,6 +696,7 @@ function createStaffData() {
     矢部: {
       applyCount: 0,
       contractCount: 0,
+      closedCount: 0,
       rejectedCount: 0,
       cancelCount: 0,
       applicationSales: 0,
@@ -691,6 +706,7 @@ function createStaffData() {
     早坂: {
       applyCount: 0,
       contractCount: 0,
+      closedCount: 0,
       rejectedCount: 0,
       cancelCount: 0,
       applicationSales: 0,
@@ -700,6 +716,7 @@ function createStaffData() {
     米山: {
       applyCount: 0,
       contractCount: 0,
+      closedCount: 0,
       rejectedCount: 0,
       cancelCount: 0,
       applicationSales: 0,
@@ -709,6 +726,7 @@ function createStaffData() {
     吉田: {
       applyCount: 0,
       contractCount: 0,
+      closedCount: 0,
       rejectedCount: 0,
       cancelCount: 0,
       applicationSales: 0,
@@ -1219,6 +1237,12 @@ function renderStaffSummary(data) {
   const applicationData =
     getMonthlyApplicationData(selectedMonth);
 
+  /*
+   * 担当者分析の数字は、画面上部の検索欄の影響を受けないようにする
+   * （2026-12 変更）。契約件数・売上は、検索を除いた契約月の案件で集計する。
+   */
+  data = getContractMonthData(selectedMonth);
+
   const staffTotals = createStaffData();
 
   // 保存済みの振り分け人数
@@ -1240,6 +1264,12 @@ applicationData.forEach(function (sale) {
   }
 
   staffTotals[sale.staff].applyCount++;
+
+  // 成約件数（申込月基準）：その月の申込のうち、現時点で契約済みのもの。
+  // 成約率は、分母（申込件数）と同じ案件で数えたこの件数を使う
+  if (isContractStatus(sale)) {
+    staffTotals[sale.staff].closedCount++;
+  }
 
   if (isStatus(sale, "審査落ち")) {
     staffTotals[sale.staff].rejectedCount++;
@@ -1300,8 +1330,9 @@ data.forEach(function (sale) {
   for (const staff in staffTotals) {
     const item = staffTotals[staff];
 
+    // 成約率は、分母・分子とも申込月基準の案件で計算する（100%を超えない）
     const rate = calculateRate(
-  item.contractCount,
+  item.closedCount,
   item.applyCount
 );
 
@@ -1311,7 +1342,7 @@ const assignedCount =
   ) || 0;
 
 const inquiryRate = calculateRate(
-  item.contractCount,
+  item.closedCount,
   assignedCount
 );
 
@@ -1330,34 +1361,46 @@ const inquiryRate = calculateRate(
           <strong>${assignedCount}人</strong>
         </p>
 
-        <p>
-          申込み人数<br>
-          <strong>${item.applyCount}人</strong>
+        <p class="staff-apply-count">
+          申込件数<br>
+          <strong>${item.applyCount}件</strong>
+          <small>申込日が当月</small>
         </p>
 
-        <p>
-          契約人数<br>
-          <strong>${item.contractCount}人</strong>
+        <p class="staff-contract-count">
+          契約件数<br>
+          <strong>${item.contractCount}件</strong>
+          <small>契約日（未定は契約予定月）が当月</small>
         </p>
 
-       <p>
-  反響成約率<br>
+        <p class="staff-closed-count">
+          成約件数<br>
+          <strong>${item.closedCount}件</strong>
+          <small>当月の申込のうち契約済み（現時点）</small>
+        </p>
+
+       <p class="staff-inquiry-rate">
+  反響成約率（参考値）<br>
   <strong>${inquiryRate}%</strong>
+  <small>当月の申込からの成約件数 ÷ 当月の振り分け人数（現時点）。反響日と申込日の月が違う案件があるため目安の値</small>
 </p>
 
-<p>
+<p class="staff-contract-rate">
   申込成約率<br>
   <strong>${rate}%</strong>
+  <small>成約件数 ÷ 申込件数（現時点）</small>
 </p>
 
-        <p>
+        <p class="staff-rejected-count">
           審査落ち<br>
-          <strong>${item.rejectedCount}人</strong>
+          <strong>${item.rejectedCount}件</strong>
+          <small>当月の申込のうち審査落ち</small>
         </p>
 
-        <p>
+        <p class="staff-cancel-count">
           キャンセル<br>
-          <strong>${item.cancelCount}人</strong>
+          <strong>${item.cancelCount}件</strong>
+          <small>当月の申込のうちキャンセル</small>
         </p>
 
       </div>

@@ -342,15 +342,16 @@ function makeStaffSummaryRows(data) {
         "担当者": staff,
 "振り分け人数":
   performance.assignedCounts[staff],
-"申込み人数":
+// 画面の担当者分析と同じ名称（申込月基準：申込件数・成約件数）
+"申込件数":
   item.applicationCount,
-"契約人数":
+"成約件数":
   item.contractCount,
 
 "申込成約率":
   contractRate + "%",
 
-"反響成約率":
+"反響成約率（参考値）":
   inquiryContractRate + "%",
 
 "申込売上":
