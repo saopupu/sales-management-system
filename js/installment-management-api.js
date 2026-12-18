@@ -40,6 +40,26 @@
       editor = result.can_edit === true;
       return result.rows;
     },
+    // 着金日がその月に入る案件（管理月は問わない・削除済みを除く）。月間集計の「着金済み」用。読むだけ。
+    // 既存の閲覧ルール（分割管理を閲覧できる人だけが読める）を使う。データベースの変更は不要。
+    async paidCases(month) {
+      if (window.HimenaviInstallmentEnabled !== true || !allowed()) throw failure('分割管理は未導入、または利用権限がありません。', 'not-sent');
+      const user = identity();
+      const [y, m] = month.split('-').map(Number), next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        let res;
+        try {
+          res = await supabaseClient.from('installment_management_cases').select('id,category,amount,payment_date,deleted_at')
+            .gte('payment_date', month + '-01').lt('payment_date', next + '-01').is('deleted_at', null).order('id').range(from, from + 999);
+        } catch (error) { throw failure(String(error?.message || error || '通信エラー'), 'uncertain'); }
+        if (user !== identity() || !allowed()) throw failure('ログイン状態が変更されました。', 'uncertain');
+        if (res?.error) throw failure(String(res.error.message || '取得できませんでした。'), 'rejected', String(res.error.code || ''));
+        out.push(...(res.data || []));
+        if ((res.data || []).length < 1000) break;
+      }
+      return out;
+    },
     async save(id, version, row) {
       if (!this.canEdit) throw failure('編集権限がありません。', 'not-sent');
       return call('im_save', { p_id: id, p_version: version, p_row: row });

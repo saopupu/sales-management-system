@@ -37,7 +37,7 @@
   const BREAKDOWN_COLUMNS = [
     { key: 'count', label: '件数', kind: 'count' },
     { key: 'registered', label: '登録金額', kind: 'yen' },
-    { key: 'paid', label: '着金済み', kind: 'yen', tone: 'ok' },
+    { key: 'paid', label: '着金済み（着金日基準）', kind: 'yen', tone: 'ok' },
     { key: 'unpaid', label: '未着金', kind: 'yen', tone: 'warn' },
     { key: 'transferred', label: '振込額', kind: 'yen' },
     { key: 'fee', label: '手数料', kind: 'yen' },
@@ -61,6 +61,23 @@
   function categoryTotals(rows) {
     const live=rows.filter(r=>!r.deleted_at);
     return { rows: categories.map(name=>({category:name,...totals(live.filter(r=>r.category===name))})), all: totals(live) };
+  }
+  // 着金済み（着金日基準・2026-12 変更）：着金日がその月に入る案件の登録金額を、区分ごとに合計する。
+  // 管理月は問わない（11月管理の案件でも12月に着金すれば12月に入る）。削除済み・着金日なしは含めない。年をまたいでも nextMonth で正しく区切る。
+  function paidByPaymentDate(cases, month) {
+    const start = month + '-01', end = nextMonth(month, 1) + '-01';
+    const sums = Object.fromEntries(categories.map(c => [c, 0n]));
+    for (const r of cases) {
+      if (r.deleted_at || !r.payment_date || r.payment_date < start || r.payment_date >= end || !(r.category in sums)) continue;
+      sums[r.category] += BigInt(r.amount);
+    }
+    return sums;
+  }
+  // categoryTotals の結果の「着金済み」だけを着金日基準の値に置き換える（ほかの項目はそのまま）
+  function applyPaidByPaymentDate(t, sums) {
+    if (!sums) return t;
+    const rows = t.rows.map(r => ({ ...r, paid: sums[r.category] ?? 0n }));
+    return { rows, all: { ...t.all, paid: rows.reduce((s, r) => s + r.paid, 0n) } };
   }
   // 出力用の行（区分の順、同じ区分の中は登録順）
   function exportRows(rows, month) {
@@ -96,7 +113,7 @@
     if(error?.code==='42501')return '削除権限がありません。';
     return `削除できませんでした：${error?.message||'不明なエラー'}`;
   }
-  window.InstallmentMath={nextMonth,totals,categoryTotals,exportRows,toCsv,statusLabel,categories:[...categories],staffs:[...staffs],statuses:STATUSES,breakdownColumns:BREAKDOWN_COLUMNS,saveErrorMessage,removeErrorMessage};
+  window.InstallmentMath={nextMonth,totals,categoryTotals,paidByPaymentDate,applyPaidByPaymentDate,exportRows,toCsv,statusLabel,categories:[...categories],staffs:[...staffs],statuses:STATUSES,breakdownColumns:BREAKDOWN_COLUMNS,saveErrorMessage,removeErrorMessage};
   document.addEventListener('DOMContentLoaded',()=>{
     // 機能オフのときは、メニュー・画面・画面切替の登録をすべて行わない。
     if(window.HimenaviInstallmentEnabled!==true)return;
@@ -128,6 +145,14 @@
     const AT=window.InstallmentAttachments;
     // attachState：none（未取得）／loading／ok／error。attachments：案件ID → 添付の配列。pending：まだ保存していないファイル
     let attachments=new Map(), attachState='none', usedBytes=0, pending=[];
+    // 月間集計の「着金済み」（着金日基準）。paidState：none／loading／ok／error。取れなくても、ほかの集計・一覧には影響させない
+    let paidSums=null, paidState='none';
+    async function loadPaid(request){
+      paidState='loading';
+      try{const cases=await api.paidCases(month);if(request!==sequence)return;paidSums=paidByPaymentDate(cases,month);paidState='ok';}
+      catch(e){if(request!==sequence)return;paidSums=null;paidState='error';}
+      render();
+    }
     const attOf=id=>attachments.get(id)||[];
     const sizeText=n=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:n<1073741824?`${(n/1048576).toFixed(1)} MB`:`${(n/1073741824).toFixed(1)} GB`;
     const smallBtn=(ic,label,fn,cls='')=>{const b=el('button','im-btn im-btn-sm '+cls);b.type='button';b.innerHTML=icon(ic);b.append(el('span','',label));b.onclick=fn;return b;};
@@ -283,13 +308,18 @@
     function breakdown(){
       const box=$('.im-breakdown');box.replaceChildren();
       if(!loaded){box.append(el('p','im-placeholder','未取得'));return;}
-      const t=categoryTotals(rows),table=el('table','im-breakdown-table');
-      const head=el('tr');head.append(el('th','','区分'));for(const c of BREAKDOWN_COLUMNS)head.append(el('th','im-num',c.label));
+      const t=applyPaidByPaymentDate(categoryTotals(rows),paidState==='ok'?paidSums:null),table=el('table','im-breakdown-table');
+      const head=el('tr');head.append(el('th','','区分'));
+      for(const c of BREAKDOWN_COLUMNS){const th=el('th','im-num',c.label);if(c.key==='paid')th.title='着金日がこの月の案件の合計（管理月は問わない）';head.append(th);}
       const thead=el('thead');thead.append(head);const tbody=el('tbody');
       for(const r of [...t.rows,{category:'合計',...t.all}]){
         const tr=el('tr',r.category==='合計'?'im-breakdown-sum':'');tr.dataset.category=r.category;if(r.category===category)tr.setAttribute('aria-current','true');
         tr.append(el('td','',r.category));
-        for(const c of BREAKDOWN_COLUMNS){const td=el('td','im-num',c.kind==='count'?`${r[c.key]} 件`:yen(r[c.key]));td.dataset.col=c.key;if(c.tone&&r[c.key])td.dataset.tone=c.tone;if(c.countKey&&r[c.countKey])td.append(el('span','im-cell-count',`${r[c.countKey]}件`));tr.append(td);}
+        for(const c of BREAKDOWN_COLUMNS){
+          // 着金済み（着金日基準）がまだ取れていない／取れなかったときは、古い基準の数字を出さずに印だけ表示する
+          if(c.key==='paid'&&paidState!=='ok'){const td=el('td','im-num',paidState==='error'?'－':'…');td.dataset.col=c.key;td.title=paidState==='error'?'着金済みを取得できませんでした。［再取得］してください':'取得中';tr.append(td);continue;}
+          const td=el('td','im-num',c.kind==='count'?`${r[c.key]} 件`:yen(r[c.key]));td.dataset.col=c.key;if(c.tone&&r[c.key])td.dataset.tone=c.tone;if(c.countKey&&r[c.countKey])td.append(el('span','im-cell-count',`${r[c.countKey]}件`));tr.append(td);
+        }
         tbody.append(tr);
       }
       table.append(thead,tbody);box.append(table);
@@ -328,10 +358,10 @@
       }
     }
     async function load(){
-      const request=++sequence;rows=[];loaded=false;attachments=new Map();attachState='none';api.reset();render();$('.im-status').textContent='取得中…';
+      const request=++sequence;rows=[];loaded=false;attachments=new Map();attachState='none';paidSums=null;paidState='none';api.reset();render();$('.im-status').textContent='取得中…';
       try{const data=await api.read(month);if(request!==sequence)return;rows=data;loaded=true;$('.im-status').textContent=api.canEdit?'':'閲覧専用です。';}
       catch(e){if(request!==sequence)return;$('.im-status').textContent=e.message;}
-      if(request===sequence){render();if(loaded)await loadAttachments(request);}
+      if(request===sequence){paidState=loaded?'loading':'none';render();if(loaded)await Promise.all([loadPaid(request),loadAttachments(request)]);}
     }
     // 閉じる：保存していない添付書類があれば確認してから破棄する（アップロード済みで登録できなかった分は片付ける）
     function close(){
@@ -430,7 +460,8 @@
       // 金額の列は計算できる数値で出す（空欄はそのまま空欄）
       const list=XLSX.utils.json_to_sheet(data.map(r=>{const o={...r};for(const h of MONEY_HEADS)o[h]=r[h]===''?'':Number(r[h]);return o;}));
       list['!cols']=[10,14,14,24,16,8,12,12,12,14,14,14,30].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,list,'一覧');
-      const t=categoryTotals(rows),sumRows=[...t.rows,{category:'合計',...t.all}].map(r=>({'区分':r.category,'件数':r.count,'登録金額（円）':Number(r.registered),'着金済み（円）':Number(r.paid),'未着金（円）':Number(r.unpaid),
+      // 集計シートは画面の月間集計と同じ数字（着金済みは着金日基準。取れていないときは空欄）
+      const t=applyPaidByPaymentDate(categoryTotals(rows),paidState==='ok'?paidSums:null),sumRows=[...t.rows,{category:'合計',...t.all}].map(r=>({'区分':r.category,'件数':r.count,'登録金額（円）':Number(r.registered),'着金済み（円）':paidState==='ok'?Number(r.paid):'','未着金（円）':Number(r.unpaid),
         '振込額（円）':Number(r.transferred),'手数料（円）':Number(r.fee),'未振込（件）':r.untransferredCount,'未振込（円）':Number(r.untransferred),'立替中（件）':r.advancedCount,'立替中（円）':Number(r.advanced),'完了（件）':r.doneCount}));
       const sum=XLSX.utils.json_to_sheet(sumRows);sum['!cols']=[14,8,16,16,16,16,14,12,16,12,16,10].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,sum,'集計');
       XLSX.writeFile(wb,`分割管理_${month}.xlsx`);$('.im-status').textContent=`${month} の分割管理（${data.length}件）をExcelで出力しました。`;
