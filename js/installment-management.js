@@ -14,22 +14,27 @@
       s.registered+=n; s.count++;
       if(paid){s.paid+=n;s.paidCount++;}else{s.unpaid+=n;s.unpaidCount++;}
       if(sent){s.transferred+=t;s.fee+=n-t;s.transferredCount++;}
-      if(paid&&!sent){s.untransferred+=n;s.untransferredCount++;}   // 未振込：着金済みだが管理会社へ未振込（振り込み漏れに注意）
+      // 振込なし（現金受領で振込が発生しない案件）は、未振込・立替中に入れない。着金日があれば完了
+      if(paid&&!sent&&!noTransfer(r)){s.untransferred+=n;s.untransferredCount++;}   // 未振込：着金済みだが管理会社へ未振込（振り込み漏れに注意）
       if(sent&&!paid){s.advanced+=t;s.advancedCount++;}             // 立替中：振込済みだが未着金（回収待ち。金額は立て替えた振込額）
-      if(paid&&sent)s.doneCount++;
+      if(paid&&(sent||noTransfer(r)))s.doneCount++;
       return s;
     },{registered:0n,paid:0n,unpaid:0n,transferred:0n,fee:0n,untransferred:0n,advanced:0n,count:0,paidCount:0,unpaidCount:0,transferredCount:0,untransferredCount:0,advancedCount:0,doneCount:0});
   }
   const isPaid = row => !!row.payment_date;
   const isTransferred = row => !!row.transfer_date;
+  // 振込なし（2026-12 追加）：現金受領で振込が発生しない案件。値がない（古いデータ）は「振込あり」として扱う
+  const noTransfer = row => row.transfer_required === false;
   // 状態：key（判定）・label（表示）・tone（色）。状態が増えたら、ここに足すだけで表示・色が付く
   const STATUSES = {
     pending: { label: '未着金・未振込', tone: 'warn' },
     untransferred: { label: '未振込', tone: 'alert' },   // 着金済み・未振込 → 振り込み漏れ防止のため目立たせる
     advanced: { label: '立替中', tone: 'info' },         // 振込済み・未着金 → 回収待ちとして目立たせる
-    done: { label: '完了', tone: 'ok' }
+    done: { label: '完了', tone: 'ok' },
+    noTransferPending: { label: '未着金', tone: 'warn' },          // 振込なし・着金日なし
+    noTransferDone: { label: '完了（振込なし）', tone: 'ok' }     // 振込なし・着金日あり
   };
-  const statusOf = row => isPaid(row) ? (isTransferred(row) ? 'done' : 'untransferred') : (isTransferred(row) ? 'advanced' : 'pending');
+  const statusOf = row => noTransfer(row) ? (isPaid(row) ? 'noTransferDone' : 'noTransferPending') : isPaid(row) ? (isTransferred(row) ? 'done' : 'untransferred') : (isTransferred(row) ? 'advanced' : 'pending');
   const feeOf = row => isTransferred(row) && row.transfer_amount != null ? BigInt(row.amount) - BigInt(row.transfer_amount) : null;
   const statusLabel = row => STATUSES[statusOf(row)].label;
   // 月間集計の列：key（totals の項目）・見出し・種類（count＝件数／yen＝金額）・色。振込日の導入で列が増えたらここに足すだけ
@@ -343,7 +348,7 @@
         const st=el('td','im-cell-status'),badge=el('span','im-badge',STATUSES[status].label);badge.dataset.tone=tone;st.append(badge);tr.append(st);
         for(const key of ['property_name','customer_name','staff','application_date','payment_date','transfer_date','amount','transfer_amount','memo']){
           const money=key==='amount'||key==='transfer_amount';
-          const td=el('td','im-cell-'+key.replace('_','-'),money?(row[key]==null?'':yen(BigInt(row[key]))):row[key]??'');if(money)td.classList.add('im-amount','im-num');tr.append(td);
+          const td=el('td','im-cell-'+key.replace('_','-'),money?(row[key]==null?'':yen(BigInt(row[key]))):key==='transfer_date'&&noTransfer(row)?'振込なし':row[key]??'');if(money)td.classList.add('im-amount','im-num');tr.append(td);
           if(key==='customer_name')tr.append(attachCell(row));   // 添付の件数は、横に動かさなくても見えるようお客様名の隣に置く
         }
         tr.onclick=()=>open(row);
@@ -392,9 +397,26 @@
         input.value=row?.[key]??(key==='staff'?staffs[0]:'');input.disabled=!editable;wrapper.append(input);$('.im-fields').append(wrapper);
         if(key==='transfer_amount')$('.im-fields').append(el('p','im-fee'));
       }
+      // 現金受領だけ：振込あり・振込なしを選ぶ（振込日の上に置く）。ほかの区分には出さない
+      if(draft.category==='現金受領'){
+        const wrapper=document.createElement('label');wrapper.className='im-transfer-mode';wrapper.textContent='振込（現金受領のみ）';
+        const sel=document.createElement('select');sel.name='transfer_required';
+        for(const [v,t] of [['true','振込あり'],['false','振込なし（振込が発生しない）']]){const o=document.createElement('option');o.value=v;o.textContent=t;sel.append(o);}
+        sel.value=row?.transfer_required===false?'false':'true';sel.disabled=!editable;
+        sel.onchange=()=>{
+          const f=$('form').elements;
+          if(sel.value==='false'&&(f.transfer_date.value||f.transfer_amount.value)){
+            // 振込ありから振込なしへ：入力済みの振込日・振込額は、確認して承認したときだけ消す（手数料の表示も消える）
+            if(!confirm('「振込なし」にすると、入力済みの振込日・振込額を消します（手数料も表示されなくなります）。よろしいですか？')){sel.value='true';return;}
+          }
+          if(sel.value==='false'){f.transfer_date.value='';f.transfer_amount.value='';}
+          updateTransferMode();
+        };
+        wrapper.append(sel);$('.im-fields [name="transfer_date"]').closest('label').before(wrapper);
+      }
       // 備考の下に添付書類（閲覧のみの人は一覧だけ）
       pending=[];if(AT)$('.im-fields').append(buildAttachSection(editable));
-      updateFee();
+      updateTransferMode();
       $('.im-save').hidden=!editable;$('.im-delete').hidden=!editable||!row;
       setDialogBusy(false);
       $('dialog').showModal();
@@ -406,11 +428,23 @@
       box.textContent=/^\d+$/.test(a)&&/^\d+$/.test(t)?`手数料：${yen(BigInt(a)-BigInt(t))}（登録金額 − 振込額）`:'手数料：振込額を入力すると自動で計算します';
     }
     $('form').addEventListener('input',updateFee);
+    // 振込なしのときは振込日・振込額・手数料を隠し、着金日の見出しを「現金を受け取った日」にする
+    function updateTransferMode(){
+      const f=$('form').elements,nt=f.transfer_required?.value==='false';
+      for(const k of ['transfer_date','transfer_amount']){const l=f[k]?.closest('label');if(l)l.hidden=nt;}
+      const fee=$('.im-fee');if(fee)fee.hidden=nt;
+      const pl=f.payment_date?.closest('label');if(pl)pl.firstChild.textContent=nt?'着金日（現金を受け取った日・未定の場合は空欄）':'着金日（お客様からの入金日・未定の場合は空欄）';
+      updateFee();
+    }
     function setDialogBusy(on){for(const b of section.querySelectorAll('dialog button'))b.disabled=on;}
     $('form').onsubmit=async e=>{
       e.preventDefault();if(busy||!draft||!api.canEdit)return;
       const values=Object.fromEntries(new FormData($('form')));values.property_name=values.property_name.trim();values.customer_name=values.customer_name.trim();
       if(!values.property_name||!values.customer_name||!/^\d+$/.test(values.amount)){$('.im-form-status').textContent='物件名・お客様名と整数の金額を入力してください。';return;}
+      // 振込の有無：現金受領のときだけ送る（true＝振込あり／false＝振込なし）。ほかの区分は送らない（保存済みの値のまま）
+      const nt=draft.category==='現金受領'&&values.transfer_required==='false';
+      if(draft.category==='現金受領')values.transfer_required=!nt;else delete values.transfer_required;
+      if(nt){values.transfer_date='';values.transfer_amount='';}   // 振込なし：振込日・振込額は空欄で保存
       // 振込日と振込額は両方入力か両方空欄。振込額は0円以上・登録金額以下（DBでも同じ条件で確かめる）
       if((values.transfer_date==='')!==(values.transfer_amount==='')){$('.im-form-status').textContent='振込日と振込額は、両方入力するか両方空欄にしてください。';return;}
       if(values.transfer_amount!==''&&(!/^\d+$/.test(values.transfer_amount)||BigInt(values.transfer_amount)>BigInt(values.amount))){$('.im-form-status').textContent='振込額は0円以上、登録金額以下の整数で入力してください。';return;}
