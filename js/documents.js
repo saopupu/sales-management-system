@@ -2,8 +2,42 @@ const CASE_DOCUMENT_BUCKET = "case-documents";
 
 let currentDocumentCaseIndex = null;
 
-// SQL・権限検証後に接続する。現時点では通信・永続保存を行わない。
-let caseDocumentNameAdapter = null;
+// 名前変更できるのはスタッフ（吉田・矢部・米山）だけ。税理士は閲覧のみ。
+// 画面ではボタンを止めるだけで、実際の権限は Supabase の関数（cdn_save）が確認する。
+function canRenameCaseDocuments() {
+  return typeof currentLoginUser !== "undefined" && Boolean(currentLoginUser) &&
+    currentLoginUser.role === "member";
+}
+
+// 表示名は Supabase の表 case_document_names に、関数 cdn_read / cdn_save を通して読み書きする。
+// Storage のファイル・保存パスは変更しない。関数が使えないときは従来の名前で表示する。
+let caseDocumentNameAdapter = {
+  async getNames(documents) {
+    const names = new Map();
+    if (!documents.length) return names;
+    const { data, error } = await supabaseClient.rpc("cdn_read", {
+      p_case_id: documents[0].path.split("/")[0]
+    });
+    if (error) throw error;
+    (data || []).forEach(record => names.set(record.object_id, record));
+    return names;
+  },
+  async saveName(documentRef, stem, expectedVersion) {
+    const { data, error } = await supabaseClient.rpc("cdn_save", {
+      p_object_id: documentRef.objectId,
+      p_object_path: documentRef.path,
+      p_stem: stem,
+      p_expected_version: expectedVersion
+    });
+    if (error) {
+      console.error("書類名の保存エラー", error);
+      if (error.code === "42501") throw new Error("書類名を変更する権限がありません。");
+      if (["40001", "22023", "P0002"].includes(error.code)) throw new Error(error.message);
+      throw new Error("名前を保存できませんでした。通信状況を確認して、もう一度お試しください。");
+    }
+    return data;
+  }
+};
 
 async function getCaseDocumentDisplayNames(documents) {
   if (!caseDocumentNameAdapter) return new Map();
@@ -31,7 +65,8 @@ function createStoredDocumentRow(file, sale, record, namesAvailable) {
   let currentStem = record ? record.display_stem
     : (extension ? fallbackName.slice(0, -extension.length) : fallbackName);
   let version = record ? record.version : 0;
-  const canSave = Boolean(namesAvailable && caseDocumentNameAdapter && file.id &&
+  const canRename = canRenameCaseDocuments();
+  const canSave = Boolean(canRename && namesAvailable && caseDocumentNameAdapter && file.id &&
     /^\.(pdf|jpg|jpeg|png|webp)$/i.test(extension));
 
   const row = document.createElement("div");
@@ -57,7 +92,8 @@ function createStoredDocumentRow(file, sale, record, namesAvailable) {
     editor.hidden = false;
     input.value = currentStem;
     message.textContent = canSave ? "拡張子は変更できません。"
-      : "名前変更は準備中です。保存先が未接続、取得失敗、または対象情報が不足しているため保存できません。";
+      : !canRename ? "名前変更はスタッフのみ可能です（閲覧のみ）。"
+      : "この書類は名前を変更できません（表示名の取得失敗、または対象外の形式です）。";
     input.focus();
   });
   const deleteButton = addButton("削除", () => deleteStoredDocument(file.name));
