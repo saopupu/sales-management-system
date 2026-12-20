@@ -1,0 +1,614 @@
+/* ==================================================
+   書類管理画面（案件一覧 → 書類）専用のデザイン
+   ・すべての指定を #caseDocumentModal の中だけに限定し、他の画面には効かないようにしている
+   ・見た目だけの指定。アップロード・開く・名前変更・削除の処理は js/documents.js のまま
+   ・配色：ネイビー × アイボリー × シャンパンゴールド
+================================================== */
+
+#caseDocumentModal {
+  --cd-navy: #14284f;
+  --cd-navy-deep: #0c1a38;
+  --cd-ink: #1d2b4a;
+  --cd-gold: #c2a165;
+  --cd-gold-soft: #e6d5b0;
+  --cd-ivory: #fbf8f2;
+  --cd-line: #e7decf;
+  --cd-muted: #6f6758;
+  --cd-serif: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "BIZ UDPMincho", serif;
+  --cd-sans: "Yu Gothic UI", "Yu Gothic", "YuGothic", "Hiragino Sans", "Meiryo", sans-serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.48);
+  font-family: var(--cd-sans);
+  color: var(--cd-ink);
+}
+
+#caseDocumentModal *,
+#caseDocumentModal *::before,
+#caseDocumentModal *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- 白い本体（多いときはこの中でスクロール） ---------- */
+
+#caseDocumentModal .cd-panel {
+  position: relative;
+  width: min(1040px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 34px 44px 40px;
+  border-radius: 30px;
+  background: linear-gradient(180deg, #fffdf9 0%, var(--cd-ivory) 100%);
+  box-shadow: 0 30px 80px rgba(12, 26, 56, 0.28), 0 2px 6px rgba(12, 26, 56, 0.08);
+}
+
+/* 右上の金色のリボン（飾り・クリックできない） */
+#caseDocumentModal .cd-ribbon {
+  position: absolute;
+  top: 0;
+  right: 96px;
+  width: 400px;
+  height: 128px;
+  pointer-events: none;
+}
+
+/* ---------- 見出し ---------- */
+
+#caseDocumentModal .cd-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 22px;
+  margin-bottom: 26px;
+}
+
+#caseDocumentModal .cd-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--cd-gold) 0%, var(--cd-gold-soft) 70%, rgba(230, 213, 176, 0.2) 100%);
+}
+
+#caseDocumentModal .cd-header-icon {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+  color: var(--cd-gold);
+}
+
+#caseDocumentModal .cd-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--cd-serif);
+  font-size: 30px;
+  font-weight: 600;
+  -webkit-text-stroke: 0.6px currentColor;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+  color: var(--cd-navy);
+  overflow-wrap: anywhere;
+}
+
+#caseDocumentModal .cd-close {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid #ece5d9;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--cd-navy);
+  box-shadow: 0 6px 16px rgba(12, 26, 56, 0.12);
+  cursor: pointer;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+#caseDocumentModal .cd-close svg {
+  width: 22px;
+  height: 22px;
+}
+
+#caseDocumentModal .cd-section-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 18px;
+  font-family: var(--cd-serif);
+  font-size: 24px;
+  font-weight: 600;
+  -webkit-text-stroke: 0.45px currentColor;
+  letter-spacing: 0.06em;
+  color: var(--cd-navy);
+}
+
+#caseDocumentModal .cd-section-title.cd-bar::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 5px;
+  height: 30px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #d0b27a, #a9884d);
+}
+
+#caseDocumentModal .cd-section-icon {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  color: var(--cd-gold);
+}
+
+/* ---------- 書類を追加 ---------- */
+
+#caseDocumentModal .cd-upload {
+  margin-bottom: 34px;
+  padding: 26px 30px 22px;
+  border: 1.5px dashed #d3c7b2;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+#caseDocumentModal #caseDocumentFileInput {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--cd-sans);
+  font-size: 15px;
+  color: var(--cd-muted);
+  cursor: pointer;
+}
+
+#caseDocumentModal #caseDocumentFileInput::file-selector-button {
+  height: 56px;
+  margin-right: 26px;
+  padding: 0 34px 0 62px;
+  border: 1px solid #d6cab5;
+  border-radius: 999px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314284f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3h7l5 5v13H7z'/%3E%3Cpath d='M14 3v5h5'/%3E%3Cpath d='M10 13h6'/%3E%3Cpath d='M10 17h6'/%3E%3C/svg%3E") no-repeat 28px center / 24px 24px,
+    linear-gradient(180deg, #ffffff 0%, #f7f1e6 100%);
+  box-shadow: 0 4px 10px rgba(12, 26, 56, 0.1), inset 0 1px 0 #fff;
+  font-family: var(--cd-sans);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cd-navy);
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+}
+
+#caseDocumentModal #caseDocumentFileInput::file-selector-button:hover {
+  box-shadow: 0 6px 14px rgba(12, 26, 56, 0.16), inset 0 1px 0 #fff;
+}
+
+#caseDocumentModal .cd-upload-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: min(400px, 100%);
+  height: 62px;
+  margin: 22px auto 0;
+  padding: 0 28px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1d3767 0%, var(--cd-navy-deep) 100%);
+  box-shadow: 0 10px 22px rgba(12, 26, 56, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  font-family: var(--cd-sans);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #fff;
+  cursor: pointer;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+
+#caseDocumentModal .cd-upload-button svg {
+  width: 24px;
+  height: 24px;
+}
+
+#caseDocumentModal #caseDocumentMessage {
+  min-height: 1em;
+  margin: 12px 0 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--cd-muted);
+}
+
+#caseDocumentModal #caseDocumentMessage:empty {
+  margin: 0;
+}
+
+/* ---------- 保存済み書類 ---------- */
+
+#caseDocumentModal #caseDocumentList {
+  padding: 8px;
+  border: 1px solid var(--cd-line);
+  border-radius: 20px;
+  background: #fffdfa;
+  box-shadow: 0 2px 8px rgba(12, 26, 56, 0.04);
+  font-size: 15px;
+  color: var(--cd-muted);
+}
+
+/* 表示名についてのお知らせ（空のときは隠す） */
+#caseDocumentModal #caseDocumentList > p[role="status"] {
+  margin: 4px 4px 10px;
+  padding: 10px 14px;
+  border: 1px solid #ecdcb8;
+  border-radius: 12px;
+  background: #fbf5e8;
+  font-size: 14px;
+  color: #7a5b22;
+}
+
+#caseDocumentModal #caseDocumentList > p[role="status"]:empty {
+  display: none;
+}
+
+#caseDocumentModal .cd-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px 18px 14px 20px;
+  border-radius: 14px;
+  color: var(--cd-ink);
+}
+
+/* 1行おきに薄い色 */
+#caseDocumentModal .cd-row:nth-of-type(even) {
+  background: #f6f1e7;
+}
+
+#caseDocumentModal .cd-name {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+#caseDocumentModal .cd-name-text {
+  min-width: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+  color: var(--cd-ink);
+  overflow-wrap: anywhere;
+}
+
+/* 書類の種類アイコン（PDF・画像・その他）。種類の文字は画面の飾りとして CSS で表示 */
+#caseDocumentModal .cd-file-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 52px;
+  color: #9aa1ad;
+}
+
+#caseDocumentModal .cd-file-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 下の帯（svg で描画）に重ねる「PDF」「JPG」などの文字 */
+#caseDocumentModal .cd-file-icon::after {
+  position: absolute;
+  content: attr(data-label);
+  left: 2.3%;
+  width: 77.3%;
+  bottom: 11.5%;
+  height: 28.8%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Arial, var(--cd-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #fff;
+}
+
+#caseDocumentModal .cd-file-icon[data-kind="pdf"] { color: #df4a3a; }
+#caseDocumentModal .cd-file-icon[data-kind="image"] { color: #8a7fd8; }
+
+#caseDocumentModal .cd-actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-left: auto;
+}
+
+#caseDocumentModal .cd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 128px;
+  height: 50px;
+  padding: 0 22px;
+  border: 1px solid #cbc2b3;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8f4ec 100%);
+  box-shadow: 0 3px 8px rgba(12, 26, 56, 0.08), inset 0 1px 0 #fff;
+  font-family: var(--cd-sans);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cd-ink);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: box-shadow 0.2s, transform 0.2s, background 0.2s;
+}
+
+#caseDocumentModal .cd-btn svg {
+  flex: 0 0 auto;
+  width: 19px;
+  height: 19px;
+}
+
+#caseDocumentModal .cd-btn-rename {
+  min-width: 158px;
+}
+
+#caseDocumentModal .cd-btn-delete {
+  border-color: #f2c6c3;
+  background: linear-gradient(180deg, #fff1f0 0%, #fde3e1 100%);
+  color: #c62f2f;
+}
+
+/* マウスを乗せたとき・キーボードで選んだとき */
+#caseDocumentModal .cd-btn:hover:not(:disabled),
+#caseDocumentModal .cd-close:hover,
+#caseDocumentModal .cd-upload-button:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(12, 26, 56, 0.15), inset 0 1px 0 #fff;
+}
+
+#caseDocumentModal .cd-upload-button:hover {
+  box-shadow: 0 12px 26px rgba(12, 26, 56, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+#caseDocumentModal button:focus-visible,
+#caseDocumentModal input:focus-visible {
+  outline: 3px solid rgba(194, 161, 101, 0.75);
+  outline-offset: 2px;
+}
+
+#caseDocumentModal button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ---------- 名前変更の入力欄 ---------- */
+
+#caseDocumentModal .cd-editor {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 2px 0 4px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--cd-line);
+  border-radius: 14px;
+  background: #fffefb;
+}
+
+#caseDocumentModal .cd-editor[hidden] {
+  display: none;
+}
+
+#caseDocumentModal .cd-editor label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--cd-ink);
+}
+
+#caseDocumentModal .cd-editor input[type="text"] {
+  width: min(460px, 100%);
+  padding: 10px 14px;
+  border: 1px solid #d3c7b2;
+  border-radius: 10px;
+  background: #fff;
+  font-family: var(--cd-sans);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--cd-ink);
+}
+
+#caseDocumentModal .cd-editor label span {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--cd-muted);
+}
+
+#caseDocumentModal .cd-editor button {
+  height: 42px;
+  min-width: 104px;
+  margin-right: 10px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-family: var(--cd-sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+#caseDocumentModal .cd-editor button[type="submit"] {
+  border: none;
+  background: linear-gradient(180deg, #1d3767 0%, var(--cd-navy-deep) 100%);
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(12, 26, 56, 0.22);
+}
+
+#caseDocumentModal .cd-editor button[type="button"] {
+  border: 1px solid #cbc2b3;
+  background: #fff;
+  color: var(--cd-ink);
+}
+
+#caseDocumentModal .cd-editor p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: #7a5b22;
+}
+
+#caseDocumentModal .cd-editor p:empty {
+  display: none;
+}
+
+/* ---------- タブレット・スマートフォン ---------- */
+
+@media (max-width: 760px) {
+  #caseDocumentModal {
+    padding: 10px;
+  }
+
+  #caseDocumentModal .cd-panel {
+    width: 100%;
+    max-height: 94vh;
+    padding: 22px 18px 26px;
+    border-radius: 22px;
+  }
+
+  #caseDocumentModal .cd-ribbon {
+    right: 56px;
+    width: 240px;
+    height: 80px;
+  }
+
+  #caseDocumentModal .cd-header {
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+  }
+
+  #caseDocumentModal .cd-header-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  #caseDocumentModal .cd-title {
+    font-size: 21px;
+  }
+
+  #caseDocumentModal .cd-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  #caseDocumentModal .cd-section-title {
+    font-size: 19px;
+    margin-bottom: 14px;
+  }
+
+  #caseDocumentModal .cd-section-title.cd-bar::before {
+    height: 24px;
+  }
+
+  #caseDocumentModal .cd-section-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  #caseDocumentModal .cd-upload {
+    margin-bottom: 26px;
+    padding: 18px 16px 16px;
+  }
+
+  #caseDocumentModal #caseDocumentFileInput {
+    width: 100%;
+    font-size: 13px;
+  }
+
+  #caseDocumentModal #caseDocumentFileInput::file-selector-button {
+    display: block;
+    width: 100%;
+    height: 50px;
+    margin: 0 0 8px;
+    font-size: 16px;
+  }
+
+  #caseDocumentModal .cd-upload-button {
+    width: 100%;
+    height: 54px;
+    margin-top: 16px;
+    font-size: 17px;
+  }
+
+  #caseDocumentModal #caseDocumentList {
+    padding: 6px;
+  }
+
+  #caseDocumentModal .cd-row {
+    padding: 14px 12px;
+  }
+
+  #caseDocumentModal .cd-name {
+    flex-basis: 100%;
+    gap: 14px;
+  }
+
+  #caseDocumentModal .cd-name-text {
+    font-size: 17px;
+  }
+
+  #caseDocumentModal .cd-file-icon {
+    width: 38px;
+    height: 45px;
+  }
+
+  #caseDocumentModal .cd-actions {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-left: 0;
+  }
+
+  #caseDocumentModal .cd-btn,
+  #caseDocumentModal .cd-btn-rename {
+    min-width: 0;
+    height: 46px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+
+  #caseDocumentModal .cd-btn svg {
+    width: 17px;
+    height: 17px;
+  }
+}

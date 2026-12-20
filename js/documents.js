@@ -51,6 +51,44 @@ async function saveCaseDocumentDisplayName(document, stem, expectedVersion) {
   return caseDocumentNameAdapter.saveName(document, stem, expectedVersion);
 }
 
+// ---- 見た目用のアイコン（線画のSVG・文字を含まない。処理には関係しない） ----
+const CASE_DOCUMENT_ICON_PATHS = {
+  folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2.2 2.3h7.3A2.5 2.5 0 0 1 21 9.8v7.7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><path d="M3 10.5h18"/>',
+  close: '<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+  upload: '<path d="M12 15.5V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 14.5V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3.5"/>',
+  layers: '<path d="M12 3.5l9 4.8-9 4.8-9-4.8z"/><path d="M3 12.6l9 4.8 9-4.8"/>',
+  open: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
+  rename: '<path d="M4 20h4.2L19.4 8.8a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8z"/><path d="M13.8 6l4.2 4.2"/>',
+  delete: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l.9 12.2A1.5 1.5 0 0 0 8.9 20.5h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7"/><path d="M10 11v6"/><path d="M14 11v6"/>'
+};
+
+function caseDocumentIcon(name, strokeWidth) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth || 1.8}" ` +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${CASE_DOCUMENT_ICON_PATHS[name]}</svg>`;
+}
+
+// 書類の種類（拡張子）が分かるアイコン。「PDF」などの文字は CSS（data-label）で表示する
+function createCaseDocumentFileIcon(extension) {
+  const ext = String(extension || "").replace(/^\./, "").toLowerCase();
+  const kind = ext === "pdf" ? "pdf" : /^(jpg|jpeg|png|webp|gif)$/.test(ext) ? "image" : "other";
+  const icon = document.createElement("span");
+  icon.className = "cd-file-icon";
+  icon.dataset.kind = kind;
+  icon.dataset.label = (ext === "jpeg" ? "jpg" : ext || "file").slice(0, 4).toUpperCase();
+  const picture = kind === "image"
+    ? '<rect x="12" y="13" width="20" height="15" rx="1.5" fill="currentColor" opacity=".14" stroke="none"/>' +
+      '<circle cx="17.5" cy="17.5" r="2.2" fill="currentColor" stroke="none"/>' +
+      '<path d="M12.5 27l6-6.5 4 4 3-3 6 5.5" />'
+    : "";
+  icon.innerHTML =
+    '<svg viewBox="0 0 44 52" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+    '<path d="M6 3h22l12 12v32a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" fill="#fff"/>' +
+    '<path d="M28 3v10a2 2 0 0 0 2 2h10"/>' + picture +
+    '<rect x="1" y="31" width="34" height="15" rx="2.5" fill="currentColor" stroke="none"/>' +
+    "</svg>";
+  return icon;
+}
+
 function createStoredDocumentRow(file, sale, record, namesAvailable) {
   const documentRef = {
     bucket: CASE_DOCUMENT_BUCKET,
@@ -70,24 +108,30 @@ function createStoredDocumentRow(file, sale, record, namesAvailable) {
     /^\.(pdf|jpg|jpeg|png|webp)$/i.test(extension));
 
   const row = document.createElement("div");
-  row.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #eee;";
+  row.className = "cd-row";
   const label = document.createElement("div");
-  label.style.cssText = "min-width:0;flex:1;word-break:break-all;";
-  function updateLabel() { label.textContent = `📄 ${currentStem}${extension}`; }
+  label.className = "cd-name";
+  label.appendChild(createCaseDocumentFileIcon(extension));
+  const labelText = document.createElement("span");
+  labelText.className = "cd-name-text";
+  label.appendChild(labelText);
+  function updateLabel() { labelText.textContent = `${currentStem}${extension}`; }
   updateLabel();
   row.appendChild(label);
 
   const actions = document.createElement("div");
-  actions.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;";
-  function addButton(text, handler) {
+  actions.className = "cd-actions";
+  function addButton(text, handler, icon, variant) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = text;
+    button.className = `cd-btn cd-btn-${variant}`;
+    button.innerHTML = caseDocumentIcon(icon);
+    button.appendChild(document.createTextNode(text));
     button.addEventListener("click", handler);
     actions.appendChild(button);
     return button;
   }
-  addButton("開く", () => openStoredDocument(file.name));
+  addButton("開く", () => openStoredDocument(file.name), "open", "open");
   const renameButton = addButton("名前変更", () => {
     editor.hidden = false;
     input.value = currentStem;
@@ -95,21 +139,19 @@ function createStoredDocumentRow(file, sale, record, namesAvailable) {
       : !canRename ? "名前変更はスタッフのみ可能です（閲覧のみ）。"
       : "この書類は名前を変更できません（表示名の取得失敗、または対象外の形式です）。";
     input.focus();
-  });
-  const deleteButton = addButton("削除", () => deleteStoredDocument(file.name));
-  deleteButton.style.color = "#c00";
+  }, "rename", "rename");
+  const deleteButton = addButton("削除", () => deleteStoredDocument(file.name), "delete", "delete");
   row.appendChild(actions);
 
   const editor = document.createElement("form");
   editor.hidden = true;
-  editor.style.cssText = "flex-basis:100%;min-width:0;";
+  editor.className = "cd-editor";
   const fieldLabel = document.createElement("label");
   fieldLabel.textContent = "書類名（拡張子を除く） ";
   const input = document.createElement("input");
   input.type = "text";
   input.maxLength = 120;
   input.required = true;
-  input.style.cssText = "max-width:100%;box-sizing:border-box;";
   fieldLabel.appendChild(input);
   const suffix = document.createElement("span");
   suffix.textContent = extension;
@@ -197,7 +239,7 @@ async function openCaseDocuments(index) {
 
   if (title) {
     title.textContent =
-      `📎 ${sale.customer || "案件"} の書類`;
+      `${sale.customer || "案件"} の書類`;
   }
 
   await loadCaseDocuments();
@@ -227,117 +269,61 @@ function createDocumentModal() {
   modal.id =
     "caseDocumentModal";
 
-  modal.style.cssText = `
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.45);
-    z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-  `;
+  // 見た目は case-documents.css（この画面の中だけに効く）で指定する
+  modal.className = "cd-modal";
 
   modal.innerHTML = `
-    <div
-      style="
-        background: white;
-        width: min(700px, 95vw);
-        max-height: 85vh;
-        overflow-y: auto;
-        border-radius: 16px;
-        padding: 24px;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.25);
-      "
-    >
+    <div class="cd-panel" role="dialog" aria-modal="true" aria-labelledby="caseDocumentTitle">
 
-      <div
-        style="
-          display:flex;
-          justify-content:space-between;
-          align-items:center;
-          gap:12px;
-          margin-bottom:20px;
-        "
-      >
+      <svg class="cd-ribbon" viewBox="0 0 400 128" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="cdRibbonGold1" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#e9d9b4" stop-opacity="0"/>
+            <stop offset=".45" stop-color="#d8bd85" stop-opacity=".75"/>
+            <stop offset="1" stop-color="#b8924f"/>
+          </linearGradient>
+          <linearGradient id="cdRibbonGold2" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0" stop-color="#f3e8cf" stop-opacity="0"/>
+            <stop offset=".6" stop-color="#ead8ae" stop-opacity=".8"/>
+            <stop offset="1" stop-color="#d9bd84"/>
+          </linearGradient>
+        </defs>
+        <path d="M400 0 C 318 8, 236 58, 148 128 L 176 128 C 258 66, 330 22, 400 10 Z" fill="url(#cdRibbonGold1)"/>
+        <path d="M356 0 C 290 18, 218 66, 112 128 L 128 128 C 226 72, 296 26, 372 0 Z" fill="url(#cdRibbonGold2)"/>
+        <path d="M400 26 C 336 40, 274 80, 214 128 L 222 128 C 282 84, 340 48, 400 36 Z" fill="#e8d6ad" opacity=".55"/>
+      </svg>
 
-        <h2
-          id="caseDocumentTitle"
-          style="margin:0;"
-        >
-          📎 書類管理
-        </h2>
-
-        <button
-          type="button"
-          onclick="closeCaseDocuments()"
-          style="
-            border:none;
-            background:#eee;
-            width:36px;
-            height:36px;
-            border-radius:50%;
-            cursor:pointer;
-          "
-        >
-          ×
+      <div class="cd-header">
+        <span class="cd-header-icon">${caseDocumentIcon("folder", 1.6)}</span>
+        <h2 id="caseDocumentTitle" class="cd-title">書類管理</h2>
+        <button type="button" class="cd-close" onclick="closeCaseDocuments()" aria-label="閉じる" title="閉じる">
+          ${caseDocumentIcon("close", 2)}
         </button>
-
       </div>
 
+      <h3 class="cd-section-title cd-bar">書類を追加</h3>
 
-      <div
-        style="
-          padding:16px;
-          background:#f7f7f7;
-          border-radius:12px;
-          margin-bottom:20px;
-        "
-      >
-
-        <label
-          style="
-            display:block;
-            font-weight:bold;
-            margin-bottom:8px;
-          "
-        >
-          書類を追加
-        </label>
+      <div class="cd-upload">
 
         <input
           type="file"
           id="caseDocumentFileInput"
           accept=".pdf,.jpg,.jpeg,.png,.webp"
+          aria-label="アップロードするファイルを選択"
         >
 
-        <button
-          type="button"
-          onclick="uploadCaseDocument()"
-          style="
-            margin-top:12px;
-            padding:10px 18px;
-            cursor:pointer;
-          "
-        >
-          📤 アップロード
+        <button type="button" class="cd-upload-button" onclick="uploadCaseDocument()">
+          ${caseDocumentIcon("upload", 1.8)}アップロード
         </button>
 
-        <p
-          id="caseDocumentMessage"
-          style="
-            margin-bottom:0;
-            font-size:13px;
-          "
-        ></p>
+        <p id="caseDocumentMessage"></p>
 
       </div>
 
-
       <div>
 
-        <h3>
-          保存済み書類
+        <h3 class="cd-section-title">
+          <span class="cd-section-icon">${caseDocumentIcon("layers", 1.6)}</span>保存済み書類
         </h3>
 
         <div id="caseDocumentList">
