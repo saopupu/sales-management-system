@@ -1,0 +1,266 @@
+/* ==================================================
+   売上管理：白・ライトグレー × ネイビーの見た目（sales-management.css の後に読み込む）
+   【合計行を守るための決まり】
+   ・tfoot（合計行）、表全体（.sm table）、すべてのセル（.sm td / .sm th）、
+     各行の1列目（.sm tr>:first-child）には一切指定しない
+   ・表の中の文字の大きさ・太さ・セルの余白は変えない（列幅が変わると合計行の幅も変わるため）
+   ・バッジは「中の文字と同じ幅」になるよう、内側の余白と同じだけ外側を詰める
+================================================== */
+
+/* ---------- 画面の枠 ---------- */
+
+#salesManagementSection.sm {
+  border-color: #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+/* ---------- 上の操作欄：左に見出し・表示・年月、右にボタンと検索 ---------- */
+
+#salesManagementSection .sm-toolbar {
+  gap: 10px 12px;
+  padding-bottom: 4px;
+  border-bottom: none;
+}
+
+#salesManagementSection .sm-toolbar h2 {
+  margin-right: 10px;
+  color: #0f2747;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+#salesManagementSection .sm-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #334155;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#salesManagementSection .sm-toolbar .sm-refresh {
+  margin-left: auto;
+}
+
+#salesManagementSection .sm-toolbar input,
+#salesManagementSection .sm-toolbar select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #d5dde7;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #1e293b;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+#salesManagementSection .sm-toolbar button {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d5dde7;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  color: #1e293b;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#salesManagementSection .sm-toolbar button:hover:not(:disabled) {
+  border-color: #b6c3d4;
+  background: #f8fafc;
+}
+
+#salesManagementSection .sm-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+#salesManagementSection .sm-toolbar input:focus-visible,
+#salesManagementSection .sm-toolbar select:focus-visible,
+#salesManagementSection .sm-toolbar button:focus-visible {
+  outline: 2px solid #1f3b63;
+  outline-offset: 1px;
+}
+
+/* 検索欄：虫めがねアイコン（見た目だけ。検索の動きは変わらない） */
+#salesManagementSection .sm-toolbar .sm-search {
+  width: 240px;
+  padding-left: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 11px center;
+  background-size: 16px 16px;
+}
+
+/* ---------- 売上合計カード（ネイビー） ---------- */
+
+#salesManagementSection .sm-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 14px 0 4px;
+}
+
+#salesManagementSection .sm-kpi-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 300px;
+  padding: 16px 26px 16px 22px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #24446f 0%, #132b4f 100%);
+  box-shadow: 0 10px 22px rgba(19, 43, 79, 0.22);
+  color: #ffffff;
+  box-sizing: border-box;
+}
+
+#salesManagementSection .sm-kpi-icon {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  opacity: 0.92;
+}
+
+#salesManagementSection .sm-kpi-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-weight: 700;
+}
+
+#salesManagementSection .sm-kpi-label {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#salesManagementSection .sm-kpi-value {
+  color: #ffffff;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#salesManagementSection .sm-kpi-unit {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* ---------- 説明文・件数（大事な案内なので残し、控えめにする） ---------- */
+
+#salesManagementSection .sm-help,
+#salesManagementSection .sm-status {
+  color: #64748b;
+  font-size: 13px;
+}
+
+#salesManagementSection .sm-status.sm-error {
+  color: #b42318;
+}
+
+/* ---------- 表の見出し：色だけ（文字の大きさ・余白は変えない） ---------- */
+
+#salesManagementSection.sm thead th,
+#salesManagementSection.sm thead th:last-child {
+  background: #f3f6fa;
+  color: #334155;
+}
+
+/* ---------- 担当：セルは行の色、担当者の色はバッジで表示 ---------- */
+
+#salesManagementSection.sm tbody td[data-key=staff] {
+  background: #ffffff;
+}
+
+/* バッジを中央に置く（中央寄せは列の幅に影響しない） */
+#salesManagementSection.sm tbody td[data-key=staff],
+#salesManagementSection.sm tbody td[data-key=contracted] {
+  text-align: center;
+}
+
+#salesManagementSection.sm tbody tr.sm-contracted td[data-key=staff] {
+  background: #fff9e9;
+}
+
+#salesManagementSection.sm tbody tr.sm-row-contract-plan td[data-key=staff] {
+  background: #fce4ec;
+}
+
+#salesManagementSection .sm-staff-badge,
+#salesManagementSection .sm-status-badge {
+  display: inline-block;
+  /* 内側の余白（左右8px）と同じだけ外側を詰めて、文字だけのときと同じ幅にする */
+  margin: 0 -8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  line-height: inherit;
+  vertical-align: middle;
+}
+
+#salesManagementSection .sm-staff-badge {
+  background: #eef2f7;
+  color: #1f2937;
+}
+
+#salesManagementSection td[data-staff=吉田] .sm-staff-badge { background: #fce4cd; }
+#salesManagementSection td[data-staff=早坂] .sm-staff-badge { background: #e2efda; }
+#salesManagementSection td[data-staff=矢部] .sm-staff-badge { background: #f9dce6; }
+#salesManagementSection td[data-staff=米山] .sm-staff-badge { background: #dcebf7; }
+#salesManagementSection td[data-staff=売買] .sm-staff-badge { background: #e9def5; }
+
+/* ---------- 契約状況：「契約済」だけ赤、それ以外は灰色（赤の条件は今と同じ） ---------- */
+
+#salesManagementSection .sm-status-badge {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+#salesManagementSection td.sm-status-contracted .sm-status-badge {
+  background: #fdecec;
+  color: #c62828;
+}
+
+/* ---------- 下の「＋行追加」ボタン ---------- */
+
+#salesManagementSection .sm-add {
+  border: 1px solid #d5dde7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1e293b;
+  font-weight: 700;
+}
+
+/* ---------- 狭い画面 ---------- */
+
+@media (max-width: 600px) {
+  #salesManagementSection .sm-toolbar .sm-refresh {
+    margin-left: 0;
+  }
+
+  #salesManagementSection .sm-toolbar .sm-search {
+    width: 100%;
+  }
+
+  #salesManagementSection .sm-toolbar .sm-search-label {
+    flex: 1 1 100%;
+  }
+
+  #salesManagementSection .sm-kpi-total {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* 画面の印刷（Ctrl+P）では、今までの操作欄と同じくカードも出さない */
+@media print {
+  #salesManagementSection .sm-kpis {
+    display: none !important;
+  }
+}
