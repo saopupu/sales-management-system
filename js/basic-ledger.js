@@ -24,15 +24,22 @@ function openBasicLedger(index) {
   currentBasicLedgerCaseIndex =
     index;
 
+  // 毎回「新規作成」：画面を作り直すので、前に開いた案件の入力は一切残らない
   createBasicLedgerModal();
 
   /*
-    案件データから自動入力
+    案件データから自動入力（案件のデータは読むだけで変更しない）
   */
+
+  // 取引年月日：賃料発生日（YYYY-MM-DD の形のときだけ。未登録なら空欄）
+  const rentStartDate =
+    String(sale.rentStartDate || "");
 
   setBasicLedgerValue(
     "basicLedgerTransactionDate",
-    sale.contractDate || ""
+    /^\d{4}-\d{2}-\d{2}$/.test(rentStartDate)
+      ? rentStartDate
+      : ""
   );
 
   setBasicLedgerValue(
@@ -40,9 +47,10 @@ function openBasicLedger(index) {
     sale.customer || ""
   );
 
+  // 物件所在地：自動入力しない（開くたびに空欄）
   setBasicLedgerValue(
     "basicLedgerProperty",
-    sale.property || ""
+    ""
   );
 
   setBasicLedgerValue(
@@ -50,15 +58,110 @@ function openBasicLedger(index) {
     sale.rent || ""
   );
 
+  // 報酬額・税額（消費税）：案件の税区分に応じた初期値（手で変更できる）
+  const fee =
+    getBasicLedgerFeeDefaults(sale);
+
   setBasicLedgerValue(
     "basicLedgerBrokerageFee",
-    sale.brokerageFee || ""
+    fee.fee
   );
+
+  setBasicLedgerValue(
+    "basicLedgerTax",
+    fee.tax
+  );
+
+  const feeLabel =
+    document.getElementById("basicLedgerBrokerageFeeLabel");
+
+  if (feeLabel) {
+    feeLabel.textContent =
+      fee.included ? "報酬額（税込）" : "報酬額";
+  }
+
+  const feeNote =
+    document.getElementById("basicLedgerFeeNote");
+
+  if (feeNote) {
+    feeNote.textContent =
+      fee.note;
+  }
 
   setBasicLedgerValue(
     "basicLedgerOtherBroker",
     sale.company || ""
   );
+}
+
+
+/* =========================
+   報酬額・税額（消費税）の初期値
+   ・税抜入力／税込入力：請求書と同じ計算（invoice.js の getBrokerageInvoiceAmounts）を使う
+     （金額と税区分だけを渡すので、案件データや請求書には影響しない）
+   ・自由入力：報酬額は登録金額のまま、税額は空欄（推測で換算しない）
+   ・税区分未設定・仲介手数料が未登録：空欄（推測で換算しない）
+========================= */
+
+function getBasicLedgerFeeDefaults(sale) {
+
+  const rawFee =
+    Number(sale && sale.brokerageFee) || 0;
+
+  const taxType =
+    (sale && sale.brokerageTaxType) || "";
+
+  if (!(rawFee > 0)) {
+    return {
+      fee: "",
+      tax: "",
+      included: false,
+      note: "仲介手数料が未登録のため、報酬額・税額を自動入力していません。"
+    };
+  }
+
+  if (taxType === "free") {
+    return {
+      fee: String(rawFee),
+      tax: "",
+      included: false,
+      note: "税区分が「自由入力（税反映なし）」のため、税額は自動計算していません。報酬額は登録金額をそのまま表示しています。"
+    };
+  }
+
+  if (
+    taxType !== "taxExcluded" &&
+    taxType !== "taxIncluded"
+  ) {
+    return {
+      fee: "",
+      tax: "",
+      included: false,
+      note: "税区分が未設定のため、報酬額・税額を自動入力していません。"
+    };
+  }
+
+  if (typeof getBrokerageInvoiceAmounts !== "function") {
+    return {
+      fee: "",
+      tax: "",
+      included: false,
+      note: "税額の計算機能を読み込めなかったため、報酬額・税額を自動入力していません。"
+    };
+  }
+
+  const amounts =
+    getBrokerageInvoiceAmounts({
+      brokerageFee: rawFee,
+      brokerageTaxType: taxType
+    });
+
+  return {
+    fee: String(amounts.total),
+    tax: String(amounts.tax),
+    included: true,
+    note: ""
+  };
 }
 
 
@@ -82,24 +185,53 @@ function setBasicLedgerValue(
 
 
 /* =========================
+   画面用アイコン（線画のSVG・文字を含まない。処理には関係しない）
+========================= */
+
+const BASIC_LEDGER_ICON_PATHS = {
+  ledger: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 12h6"/><path d="M10 15.5h6"/><path d="M10 19h4"/>',
+  close: '<path d="M6 6l12 12"/><path d="M18 6L6 18"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M7.5 13h2"/><path d="M11 13h2"/><path d="M14.5 13h2"/><path d="M7.5 16.5h2"/><path d="M11 16.5h2"/>',
+  tag: '<path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.9 6.9a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>',
+  person: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
+  home: '<path d="M3.5 11L12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
+  ruler: '<path d="M3.5 16.5L16.5 3.5l4 4-13 13z"/><path d="M7 13l1.8 1.8"/><path d="M10 10l1.8 1.8"/><path d="M13 7l1.8 1.8"/>',
+  building: '<path d="M4 20.5V5.5l8-2v17"/><path d="M12 8.5l8 2.5v9.5"/><path d="M2.5 20.5h19"/><path d="M7 8h2"/><path d="M7 11.5h2"/><path d="M7 15h2"/><path d="M15 13h2"/><path d="M15 16.5h2"/>',
+  tools: '<path d="M14.5 6.5a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3l9-9a4 4 0 0 1-2-2z" /><path d="M4 4l5 5"/><path d="M3.5 6.5l3-3"/>',
+  coins: '<ellipse cx="12" cy="6" rx="7" ry="2.6"/><path d="M5 6v4c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V6"/><path d="M5 10v4c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-4"/><path d="M5 14v4c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6v-4"/>',
+  calculator: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8.5 11.5h1"/><path d="M11.5 11.5h1"/><path d="M14.5 11.5h1"/><path d="M8.5 15h1"/><path d="M11.5 15h1"/><path d="M14.5 15h1"/><path d="M8.5 18h1"/><path d="M11.5 18h4"/>',
+  percent: '<path d="M18.5 5.5l-13 13"/><circle cx="7.5" cy="7.5" r="2.3"/><circle cx="16.5" cy="16.5" r="2.3"/>',
+  broker: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.2A1.7 1.7 0 0 1 10.7 3.5h2.6A1.7 1.7 0 0 1 15 5.2V7"/><path d="M3.5 12.5h17"/>',
+  note: '<path d="M14 4.5H6a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h11.5a2 2 0 0 0 2-2v-8"/><path d="M18.3 3.2a1.8 1.8 0 0 1 2.5 2.5L12.5 14 9 15l1-3.5z"/>',
+  pdf: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 12.5h6"/><path d="M10 16h6"/>'
+};
+
+function basicLedgerIcon(name, strokeWidth) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${strokeWidth || 1.7}" ` +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${BASIC_LEDGER_ICON_PATHS[name]}</svg>`;
+}
+
+
+/* =========================
    モーダル作成
+   ・開くたびに作り直す（前に開いた案件の入力を残さない）
+   ・見た目は basic-ledger.css（この画面の中だけに効く）で指定する
+   ・項目名・入力欄の ID・ボタンの関数は従来どおり
 ========================= */
 
 function createBasicLedgerModal() {
 
-  let modal =
+  const oldModal =
     document.getElementById(
       "basicLedgerModal"
     );
 
-  if (modal) {
-    modal.style.display =
-      "flex";
-    return;
+  if (oldModal) {
+    oldModal.remove();
   }
 
-
-  modal =
+  const modal =
     document.createElement(
       "div"
     );
@@ -107,387 +239,78 @@ function createBasicLedgerModal() {
   modal.id =
     "basicLedgerModal";
 
-  modal.style.cssText = `
-    position: fixed;
-    inset: 0;
-    background: rgba(15,23,42,0.48);
-    z-index: 10000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-  `;
+  modal.className =
+    "bl-modal";
 
+  const field = (id, label, icon, control, full) => `
+        <div class="basic-ledger-field${full ? " basic-ledger-full" : ""}">
+          <span class="bl-field-icon">${basicLedgerIcon(icon)}</span>
+          <label for="${id}"${id === "basicLedgerBrokerageFee" ? ' id="basicLedgerBrokerageFeeLabel"' : ""}>${label}</label>
+          ${control}
+        </div>`;
 
   modal.innerHTML = `
+    <div class="bl-panel" role="dialog" aria-modal="true" aria-labelledby="basicLedgerTitle">
 
-    <div
-      style="
-        background:#ffffff;
-        width:min(900px,96vw);
-        max-height:90vh;
-        overflow-y:auto;
-        border-radius:16px;
-        padding:28px;
-        box-shadow:
-          0 24px 70px
-          rgba(0,0,0,0.25);
-      "
-    >
-
-      <!-- タイトル -->
-
-      <div
-        style="
-          display:flex;
-          align-items:center;
-          justify-content:space-between;
-          gap:16px;
-          margin-bottom:24px;
-        "
-      >
-
-        <div>
-
-          <h2
-            style="
-              margin:0;
-              font-size:22px;
-            "
-          >
-            📋 基本台帳
-          </h2>
-
-          <div
-            style="
-              margin-top:5px;
-              color:#64748b;
-              font-size:13px;
-            "
-          >
-            貸借の媒介・代理に関する取引記録
-          </div>
-
+      <div class="bl-header">
+        <span class="bl-ribbon" aria-hidden="true"></span>
+        <span class="bl-header-icon">${basicLedgerIcon("ledger", 1.5)}</span>
+        <div class="bl-header-text">
+          <h2 id="basicLedgerTitle" class="bl-title">基本台帳</h2>
+          <div class="bl-subtitle">貸借の媒介・代理に関する取引記録</div>
         </div>
-
-
-        <button
-          type="button"
-          onclick="closeBasicLedger()"
-          style="
-            width:38px;
-            height:38px;
-            border:0;
-            border-radius:50%;
-            background:#f1f5f9;
-            cursor:pointer;
-            font-size:20px;
-          "
-        >
-          ×
+        <button type="button" class="bl-close" onclick="closeBasicLedger()" aria-label="閉じる" title="閉じる">
+          ${basicLedgerIcon("close", 2)}
         </button>
-
       </div>
-
 
       <div class="basic-ledger-grid">
-
-
-        <!-- 取引年月日 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            取引年月日
-          </label>
-
-          <input
-            type="date"
-            id="basicLedgerTransactionDate"
-          >
-
-        </div>
-
-
-        <!-- 取引態様 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            取引態様
-          </label>
-
-          <select
-            id="basicLedgerTransactionType"
-          >
-
-            <option
-              value="貸借の媒介"
-            >
-              貸借の媒介
-            </option>
-
-            <option
-              value="貸借の代理"
-            >
-              貸借の代理
-            </option>
-
-          </select>
-
-        </div>
-
-
-        <!-- 借主氏名 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            借主氏名
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerTenantName"
-          >
-
-        </div>
-
-
-        <!-- 借主住所 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            借主住所
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerTenantAddress"
-          >
-
-        </div>
-
-
-        <!-- 貸主氏名 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            貸主氏名
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerLandlordName"
-          >
-
-        </div>
-
-
-        <!-- 貸主住所 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            貸主住所
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerLandlordAddress"
-          >
-
-        </div>
-
-
-        <!-- 物件所在地 -->
-
-        <div
-          class="
-            basic-ledger-field
-            basic-ledger-full
-          "
-        >
-
-          <label>
-            物件所在地
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerProperty"
-          >
-
-        </div>
-
-
-        <!-- 面積 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            面積（㎡）
-          </label>
-
-          <input
-            type="number"
-            step="0.01"
-            id="basicLedgerArea"
-          >
-
-        </div>
-
-
-        <!-- 構造 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            建物の構造
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerStructure"
-            placeholder="例：鉄筋コンクリート造"
-          >
-
-        </div>
-
-
-        <!-- 用途 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            用途
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerUsage"
-            placeholder="例：居住用"
-          >
-
-        </div>
-
-
-        <!-- 賃料 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            賃料
-          </label>
-
-          <input
-            type="number"
-            id="basicLedgerRent"
-          >
-
-        </div>
-
-
-        <!-- 報酬額 -->
-
-        <div class="basic-ledger-field">
-
-          <label>
-            報酬額
-          </label>
-
-          <input
-            type="number"
-            id="basicLedgerBrokerageFee"
-          >
-
-        </div>
-
-
-        <!-- 他業者 -->
-
-        <div
-          class="
-            basic-ledger-field
-            basic-ledger-full
-          "
-        >
-
-          <label>
-            関与した他の宅地建物取引業者
-          </label>
-
-          <input
-            type="text"
-            id="basicLedgerOtherBroker"
-          >
-
-        </div>
-
-
-        <!-- 特約 -->
-
-        <div
-          class="
-            basic-ledger-field
-            basic-ledger-full
-          "
-        >
-
-          <label>
-            特約その他参考事項
-          </label>
-
-          <textarea
-            id="basicLedgerRemarks"
-            rows="4"
-          ></textarea>
-
-        </div>
+${field("basicLedgerTransactionDate", "取引年月日", "calendar",
+  `<input type="date" id="basicLedgerTransactionDate">`)}
+${field("basicLedgerTransactionType", "取引態様", "tag",
+  `<select id="basicLedgerTransactionType">
+            <option value="貸借の媒介">貸借の媒介</option>
+            <option value="貸借の代理">貸借の代理</option>
+          </select>`)}
+${field("basicLedgerTenantName", "借主氏名", "person",
+  `<input type="text" id="basicLedgerTenantName">`)}
+${field("basicLedgerTenantAddress", "借主住所", "home",
+  `<input type="text" id="basicLedgerTenantAddress">`)}
+${field("basicLedgerLandlordName", "貸主氏名", "person",
+  `<input type="text" id="basicLedgerLandlordName">`)}
+${field("basicLedgerLandlordAddress", "貸主住所", "home",
+  `<input type="text" id="basicLedgerLandlordAddress">`)}
+${field("basicLedgerProperty", "物件所在地", "pin",
+  `<input type="text" id="basicLedgerProperty">`, true)}
+${field("basicLedgerArea", "面積（㎡）", "ruler",
+  `<input type="number" step="0.01" id="basicLedgerArea">`)}
+${field("basicLedgerStructure", "建物の構造", "building",
+  `<input type="text" id="basicLedgerStructure" placeholder="例：鉄筋コンクリート造">`)}
+${field("basicLedgerUsage", "用途", "tools",
+  `<input type="text" id="basicLedgerUsage" placeholder="例：居住用">`)}
+${field("basicLedgerRent", "賃料", "coins",
+  `<input type="number" id="basicLedgerRent">`)}
+${field("basicLedgerBrokerageFee", "報酬額", "calculator",
+  `<input type="number" id="basicLedgerBrokerageFee">`)}
+${field("basicLedgerTax", "税額（消費税）", "percent",
+  `<input type="number" id="basicLedgerTax">`)}
+
+        <p id="basicLedgerFeeNote" class="bl-note basic-ledger-full" role="status"></p>
+
+${field("basicLedgerOtherBroker", "関与した他の宅地建物取引業者", "broker",
+  `<input type="text" id="basicLedgerOtherBroker">`, true)}
+${field("basicLedgerRemarks", "特約その他参考事項", "note",
+  `<textarea id="basicLedgerRemarks" rows="4"></textarea>`, true)}
 
       </div>
 
-
-      <!-- ボタン -->
-
-      <div
-        style="
-          display:flex;
-          justify-content:flex-end;
-          gap:10px;
-          margin-top:26px;
-        "
-      >
-
-        <button
-          type="button"
-          onclick="closeBasicLedger()"
-        >
+      <div class="bl-actions">
+        <button type="button" class="bl-btn bl-btn-close" onclick="closeBasicLedger()">
           閉じる
         </button>
-
-
-        
-
-
-        <button
-          type="button"
-          onclick="createBasicLedgerPdf()"
-          style="
-            padding:10px 20px;
-            background:#111827;
-            color:white;
-            border:0;
-            border-radius:9px;
-            font-weight:700;
-            cursor:pointer;
-          "
-        >
-          📄 PDF作成・保存
+        <button type="button" class="bl-btn bl-btn-pdf" onclick="createBasicLedgerPdf()">
+          ${basicLedgerIcon("pdf", 1.7)}PDF作成・保存
         </button>
-
       </div>
 
     </div>
@@ -707,6 +530,23 @@ async function createBasicLedgerPdf() {
   const brokerageFee =
     getValue(
       "basicLedgerBrokerageFee"
+    );
+
+  // 報酬額の項目名（税込金額を確定できたときだけ「報酬額（税込）」。画面と同じ表示）
+  const brokerageFeeLabelElement =
+    document.getElementById(
+      "basicLedgerBrokerageFeeLabel"
+    );
+
+  const brokerageFeeLabel =
+    brokerageFeeLabelElement &&
+    brokerageFeeLabelElement.textContent.trim() === "報酬額（税込）"
+      ? "報酬額（税込）"
+      : "報酬額";
+
+  const consumptionTax =
+    getValue(
+      "basicLedgerTax"
     );
 
   const otherBroker =
@@ -957,13 +797,35 @@ async function createBasicLedgerPdf() {
         </td>
 
         <th style="${basicLedgerPdfThStyle()}">
-          報酬額
+          ${escapeHtml(
+            brokerageFeeLabel
+          )}
         </th>
 
         <td style="${basicLedgerPdfTdStyle()}">
           ${escapeHtml(
             formatMoney(
               brokerageFee
+            )
+          )}
+        </td>
+
+      </tr>
+
+
+      <tr>
+
+        <th style="${basicLedgerPdfThStyle()}">
+          税額（消費税）
+        </th>
+
+        <td
+          colspan="3"
+          style="${basicLedgerPdfTdStyle()}"
+        >
+          ${escapeHtml(
+            formatMoney(
+              consumptionTax
             )
           )}
         </td>
