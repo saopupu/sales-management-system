@@ -1,0 +1,100 @@
+/* ==================================================
+   案件一覧の「書類」「基本台帳」ボタン（デザイン案A：上品・ホテルライク）
+   ・対象は #salesListSection の中の .case-document-button / .case-ledger-button だけ
+   ・style.css の既存指定（!important）より優先されるよう、同じ !important ＋ 少し強い指定にしている
+   ・幅（88px / 108px）・列幅・余白の位置は style.css のまま変えない
+================================================== */
+
+#salesListSection button.case-document-button,
+#salesListSection button.case-ledger-button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+  height: 34px !important;
+  padding: 0 10px !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.04em !important;
+  white-space: nowrap !important;
+  opacity: 1 !important;
+  transform: none !important;
+  cursor: pointer !important;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.15s ease !important;
+}
+
+#salesListSection button.case-document-button .case-list-button-icon,
+#salesListSection button.case-ledger-button .case-list-button-icon {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- 書類：アイボリー系の白 × ゴールドの細い枠 × ネイビー ---------- */
+
+#salesListSection button.case-document-button {
+  border: 1px solid #d6bd8a !important;
+  background: linear-gradient(180deg, #fffdf8 0%, #faf5ea 100%) !important;
+  color: #14284f !important;
+  box-shadow: 0 1px 3px rgba(12, 26, 56, 0.08) !important;
+}
+
+#salesListSection button.case-document-button .case-list-button-icon {
+  color: #14284f;
+}
+
+#salesListSection button.case-document-button:hover {
+  border-color: #c2a165 !important;
+  background: linear-gradient(180deg, #fffaf0 0%, #f6ecd8 100%) !important;
+  box-shadow: 0 3px 8px rgba(12, 26, 56, 0.12) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ---------- 基本台帳：深いネイビー × ゴールドの細い枠 × ゴールドのアイコン × 白文字 ---------- */
+
+#salesListSection button.case-ledger-button {
+  border: 1px solid #c2a165 !important;
+  background: linear-gradient(180deg, #1d3767 0%, #0f1f42 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(12, 26, 56, 0.18) !important;
+}
+
+#salesListSection button.case-ledger-button .case-list-button-icon {
+  color: #d9bd84;
+}
+
+#salesListSection button.case-ledger-button:hover {
+  border-color: #d9bd84 !important;
+  background: linear-gradient(180deg, #23407a 0%, #13264f 100%) !important;
+  box-shadow: 0 3px 8px rgba(12, 26, 56, 0.24) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* ---------- 共通：押したとき・キーボードで選んだとき ---------- */
+
+#salesListSection button.case-document-button:active,
+#salesListSection button.case-ledger-button:active {
+  transform: translateY(0) !important;
+}
+
+#salesListSection button.case-document-button:focus-visible,
+#salesListSection button.case-ledger-button:focus-visible {
+  outline: 2px solid #c2a165 !important;
+  outline-offset: 2px !important;
+}
+
+/* ---------- スマートフォン：指で押しやすい高さ ---------- */
+
+@media (max-width: 760px) {
+  #salesListSection button.case-document-button,
+  #salesListSection button.case-ledger-button {
+    height: 38px !important;
+  }
+}

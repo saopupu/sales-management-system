@@ -1901,7 +1901,7 @@ const totalSales =
     class="case-document-button"
     onclick="openCaseDocuments(${originalIndex})"
   >
-    📎 書類
+    <svg class="case-list-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 12.5h6"/><path d="M10 16h6"/></svg><span>書類</span>
   </button>
 </td>
 
@@ -1911,7 +1911,7 @@ const totalSales =
     class="case-ledger-button"
     onclick="openBasicLedger(${originalIndex})"
   >
-    📋 基本台帳
+    <svg class="case-list-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 6.5C10.2 5.2 7.6 4.6 3.5 4.8v13.4c4.1-.2 6.7.4 8.5 1.8 1.8-1.4 4.4-2 8.5-1.8V4.8c-4.1-.2-6.7.4-8.5 1.7z"/><path d="M12 6.5V20"/></svg><span>基本台帳</span>
   </button>
 </td>
 
