@@ -1891,8 +1891,8 @@ const totalSales =
 
   
 
-<td>
-  ${sale.memo || ""}
+<td class="case-memo-cell">
+  ${renderCaseMemoCell(sale.memo, originalIndex)}
 </td>
 
 <td>
@@ -2234,4 +2234,41 @@ async function deleteSale(
   }
 
   render();
+}
+
+/*
+=========================================
+案件一覧：メモ欄（冒頭1行だけ表示・押すと全文）
+・文字はそのまま文字として表示する（記号を画面の部品として扱わない）
+・全文表示は js/case-memo.js の openCaseMemo（閲覧のみ）
+=========================================
+*/
+
+function escapeCaseMemoHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderCaseMemoCell(memo, index) {
+  const text = String(memo ?? "");
+
+  if (!text.trim()) {
+    return '<span class="case-memo-empty">—</span>';
+  }
+
+  const lines = text
+    .split(/\r\n|\r|\n/)
+    .map(function (line) {
+      return line.trim();
+    })
+    .filter(Boolean);
+
+  const preview =
+    lines[0] + (lines.length > 1 ? " …" : "");
+
+  return `<button type="button" class="case-memo-button" onclick="openCaseMemo(${Number(index)})" title="クリックでメモ全文を表示">${escapeCaseMemoHtml(preview)}</button>`;
 }
