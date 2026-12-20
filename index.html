@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="case-documents.css?v=1" />
   <link rel="stylesheet" href="basic-ledger.css?v=1" />
   <link rel="stylesheet" href="case-list-buttons.css?v=1" />
+  <link rel="stylesheet" href="sidebar.css?v=1" />
 </head>
 
 <body>
@@ -71,7 +72,7 @@
 
       <div class="sidebar-brand">
         <div class="sidebar-logo">
-          🏢
+          <svg class="sidebar-logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 21h18"/><path d="M5 21V10h4"/><path d="M19 21V10h-4"/><path d="M9 21V4l3-1.5L15 4v17"/><path d="M12 6v15"/><path d="M7 13v5"/><path d="M17 13v5"/></svg>
         </div>
 
         <div>
@@ -87,7 +88,7 @@
     class="sidebar-link active"
     data-view="home"
   >
-    <span class="sidebar-icon">🏠</span>
+    <span class="sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg></span>
     <span>ダッシュボード</span>
   </button>
 
@@ -96,7 +97,7 @@
     class="sidebar-link admin-only"
     data-view="form"
   >
-    <span class="sidebar-icon">➕</span>
+    <span class="sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"/><path d="M5 12h14"/></svg></span>
     <span>新規案件</span>
   </button>
 
@@ -105,7 +106,7 @@
     class="sidebar-link"
     data-view="list"
   >
-    <span class="sidebar-icon">📋</span>
+    <span class="sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M4.5 6h.01"/><path d="M4.5 12h.01"/><path d="M4.5 18h.01"/></svg></span>
     <span>案件一覧</span>
   </button>
 
@@ -114,7 +115,7 @@
     class="sidebar-link"
     data-view="analysis"
   >
-    <span class="sidebar-icon">📈</span>
+    <span class="sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h16"/><path d="M6 20v-6h3v6"/><path d="M10.5 20V10h3v10"/><path d="M15 20V5h3v15"/></svg></span>
     <span>集計・分析</span>
   </button>
 
@@ -123,11 +124,11 @@
   class="sidebar-link"
   data-view="ledger"
 >
-  <span class="sidebar-icon">📄</span>
+  <span class="sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 12.5h6"/><path d="M10 16h6"/></svg></span>
   <span>売上台帳</span>
 </button>
 
-<button type="button" class="sidebar-link" data-view="salesManagement"><span>売上管理</span></button>
+<button type="button" class="sidebar-link" data-view="salesManagement"><span class="sidebar-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 7.5 3.5 4.5 3.5-4.5"/><path d="M12 12v5"/><path d="M9 12.5h6"/><path d="M9 15h6"/></svg></span><span>売上管理</span></button>
 </nav>
 
       <div class="sidebar-footer">
