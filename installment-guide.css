@@ -1,0 +1,563 @@
+/* 分割案内（js/installment-guide.js）。ネイビー・アイボリー・シャンパンゴールド。
+   ・画面の指定は #installmentGuideSection の中だけ（ほかの画面には効かない）。
+   ・サイドバーは「分割案内」のアイコンだけを追加（sidebar.css の後付けメニューと同じ作り）。 */
+
+/* ---------- サイドバーのアイコン（線画のリンク） ---------- */
+.sidebar .sidebar-link[data-view="installmentGuide"]::before {
+  content: "";
+  display: block;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  background-color: #dcbf86;
+  -webkit-mask: var(--sidebar-icon) center / 20px 20px no-repeat;
+  mask: var(--sidebar-icon) center / 20px 20px no-repeat;
+}
+.sidebar .sidebar-link[data-view="installmentGuide"] {
+  --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13.5a4.5 4.5 0 0 0 6.4.4l2.8-2.8a4.5 4.5 0 0 0-6.4-6.4l-1.3 1.3'/%3E%3Cpath d='M14 10.5a4.5 4.5 0 0 0-6.4-.4l-2.8 2.8a4.5 4.5 0 0 0 6.4 6.4l1.3-1.3'/%3E%3C/svg%3E");
+}
+/* 名前の先頭の全角スペースの分だけ詰める（ほかの後付けメニューと同じ） */
+.sidebar .sidebar-link[data-view="installmentGuide"] > span {
+  margin-left: -1em;
+}
+@media (max-width: 760px) {
+  .sidebar .sidebar-link[data-view="installmentGuide"]::before {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+    -webkit-mask-size: 18px 18px;
+    mask-size: 18px 18px;
+  }
+}
+
+/* ---------- 画面全体 ---------- */
+#installmentGuideSection {
+  --ig-navy: #10233f;
+  --ig-navy-2: #1b3459;
+  --ig-ivory: #fbf6ef;
+  --ig-ivory-2: #f6eee2;
+  --ig-line: #e7dccb;
+  --ig-gold: #c9a564;
+  --ig-gold-soft: #dcc08a;
+  --ig-text: #1d2a3f;
+  --ig-muted: #6b6457;
+  --ig-serif: Georgia, "Times New Roman", "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", serif;
+  --ig-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  margin: 0 0 22px;
+  border: 1px solid #e3d8c6;
+  border-radius: 20px;
+  background: var(--ig-ivory);
+  box-shadow: 0 14px 34px rgba(16, 35, 63, 0.10);
+  overflow: hidden;
+  color: var(--ig-text);
+  font-family: var(--ig-sans);
+}
+#installmentGuideSection svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 上の濃紺の帯 */
+#installmentGuideSection .ig-hero {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 22px 32px;
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, 0.06), transparent 55%),
+    linear-gradient(120deg, #0d1e38, var(--ig-navy) 55%, #132a4b);
+  border-bottom: 2px solid var(--ig-gold);
+}
+#installmentGuideSection .ig-hero-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  border: 1px solid rgba(220, 192, 138, 0.55);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #2a3e5e, #152a48);
+  color: #f1dcae;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+#installmentGuideSection .ig-hero-icon svg {
+  width: 34px;
+  height: 34px;
+}
+#installmentGuideSection .ig-hero-rule {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 0;
+  background: rgba(220, 192, 138, 0.45);
+}
+#installmentGuideSection .ig-title {
+  margin: 0;
+  color: #f7ecd6;
+  font-family: var(--ig-serif);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+}
+#installmentGuideSection .ig-subtitle {
+  margin: 6px 0 0;
+  color: #d9c497;
+  font-family: var(--ig-serif);
+  font-size: 12px;
+  letter-spacing: 0.42em;
+}
+
+/* 本文 */
+#installmentGuideSection .ig-body {
+  padding: 28px 32px 32px;
+  background: linear-gradient(180deg, #fdf9f3, var(--ig-ivory));
+}
+#installmentGuideSection .ig-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#installmentGuideSection .ig-heading-icon {
+  display: inline-flex;
+  color: var(--ig-navy);
+}
+#installmentGuideSection .ig-heading-icon svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 1.8;
+}
+#installmentGuideSection .ig-heading h3 {
+  margin: 0;
+  color: var(--ig-navy);
+  font-family: var(--ig-serif);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+#installmentGuideSection .ig-lead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+#installmentGuideSection .ig-lead p {
+  margin: 0;
+  color: var(--ig-text);
+  font-size: 15px;
+  line-height: 1.6;
+}
+#installmentGuideSection .ig-lead-rule {
+  flex: 1 1 auto;
+  min-width: 40px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--ig-gold), rgba(201, 165, 100, 0.25));
+}
+#installmentGuideSection .ig-note {
+  margin: 8px 0 0;
+  color: var(--ig-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+#installmentGuideSection .ig-status {
+  margin: 8px 0 0;
+  color: var(--ig-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+#installmentGuideSection .ig-status:empty {
+  display: none;
+}
+#installmentGuideSection .ig-status.ig-error,
+#installmentGuideSection .ig-card-status.ig-error {
+  color: #a3261d;
+  font-weight: 700;
+}
+
+/* ---------- 会社ごとのカード ---------- */
+#installmentGuideSection .ig-cards {
+  display: grid;
+  gap: 22px;
+  margin-top: 22px;
+}
+#installmentGuideSection .ig-card {
+  border: 1px solid var(--ig-line);
+  border-radius: 16px;
+  background: linear-gradient(115deg, #fffdf9, var(--ig-ivory-2));
+  box-shadow: 0 8px 22px rgba(16, 35, 63, 0.08);
+  overflow: hidden;
+}
+#installmentGuideSection .ig-card-top {
+  display: flex;
+  min-height: 150px;
+}
+
+/* 左の濃紺（右端は斜めにカットし、ゴールドの細い線） */
+#installmentGuideSection .ig-brand {
+  position: relative;
+  display: flex;
+  flex: 0 0 34%;
+  max-width: 360px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 22px 70px 22px 40px;
+  background: var(--ig-gold-soft);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 64px) 100%, 0 100%);
+}
+#installmentGuideSection .ig-brand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--ig-navy-2), var(--ig-navy) 70%);
+  clip-path: polygon(0 0, calc(100% - 4px) 0, calc(100% - 68px) 100%, 0 100%);
+}
+#installmentGuideSection .ig-brand-name,
+#installmentGuideSection .ig-brand-en {
+  position: relative;
+}
+#installmentGuideSection .ig-brand-name {
+  margin: 0;
+  color: #fbf3e2;
+  font-family: var(--ig-serif);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+#installmentGuideSection .ig-brand-en {
+  margin: 10px 0 0;
+  color: #d9c497;
+  font-family: var(--ig-serif);
+  font-size: 12px;
+  letter-spacing: 0.4em;
+}
+
+/* 右側：共通URLラベルとボタン */
+#installmentGuideSection .ig-card-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  padding: 52px 28px 26px 22px;
+}
+#installmentGuideSection .ig-common {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border: 1px solid #d8c39a;
+  border-radius: 999px;
+  background: #fffaf1;
+  color: var(--ig-navy);
+  font-family: var(--ig-serif);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: default;
+  user-select: none;
+}
+#installmentGuideSection .ig-common svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+#installmentGuideSection .ig-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  width: 100%;
+  max-width: 820px;
+}
+
+/* ボタン（style.css の共通ボタンの青・浮き上がりを、この画面だけ上書き） */
+#installmentGuideSection .ig-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 58px;
+  margin: 0;
+  padding: 10px 22px;
+  border: 1px solid #e4d8c4;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff, #f7f1e8);
+  box-shadow: 0 4px 12px rgba(16, 35, 63, 0.10), inset 0 1px 0 #fff;
+  color: var(--ig-navy);
+  font-family: var(--ig-serif);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  opacity: 1;
+  transform: none;
+  transition: box-shadow 0.15s, filter 0.15s;
+  cursor: pointer;
+}
+#installmentGuideSection .ig-btn svg {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.7;
+}
+#installmentGuideSection .ig-btn-gold {
+  border-color: #c9a564;
+  background: linear-gradient(180deg, #f4e2b8, #e2c58c 55%, #d6b273);
+  box-shadow: 0 4px 12px rgba(150, 112, 40, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+#installmentGuideSection .ig-btn:hover:not(:disabled) {
+  transform: none;
+  opacity: 1;
+  filter: brightness(1.03);
+  box-shadow: 0 6px 16px rgba(16, 35, 63, 0.16), inset 0 1px 0 #fff;
+}
+#installmentGuideSection .ig-btn:focus-visible {
+  outline: 3px solid rgba(201, 165, 100, 0.65);
+  outline-offset: 2px;
+}
+#installmentGuideSection .ig-btn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.6);
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+/* 下：お客様ごとの入力とコピーされる案内文 */
+#installmentGuideSection .ig-card-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 24px;
+  padding: 18px 28px 20px;
+  border-top: 1px solid var(--ig-line);
+  background: rgba(255, 255, 255, 0.55);
+}
+#installmentGuideSection .ig-form {
+  margin: 0;
+}
+#installmentGuideSection .ig-detail-title {
+  margin: 0 0 8px;
+  color: var(--ig-navy);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+#installmentGuideSection .ig-field-note {
+  margin: -2px 0 10px;
+  color: var(--ig-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+#installmentGuideSection .ig-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+#installmentGuideSection .ig-field label {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--ig-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+#installmentGuideSection .ig-field input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #ddd0bb;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ig-text);
+  font-size: 15px;
+  box-shadow: none;
+}
+#installmentGuideSection .ig-field input:focus {
+  border-color: var(--ig-gold);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(201, 165, 100, 0.25);
+}
+#installmentGuideSection .ig-preview {
+  min-height: 92px;
+  padding: 12px 14px;
+  border: 1px solid #e5dac7;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ig-text);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#installmentGuideSection .ig-part-filled {
+  background: #fbf0d6;
+  border-radius: 3px;
+}
+#installmentGuideSection .ig-part-empty {
+  color: #a3261d;
+  font-weight: 700;
+}
+#installmentGuideSection .ig-part-url {
+  color: #1d4f91;
+}
+#installmentGuideSection .ig-preview-empty {
+  color: #8a8172;
+}
+#installmentGuideSection .ig-card-status {
+  grid-column: 1 / -1;
+  min-height: 1.5em;
+  margin: 0;
+  color: #2f6b3a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* 会社名・ボタンの文字は途中で折り返さない */
+#installmentGuideSection .ig-brand-name,
+#installmentGuideSection .ig-btn span,
+#installmentGuideSection .ig-common span {
+  white-space: nowrap;
+}
+
+/* ---------- 小さめのPC・タブレット・スマートフォン ---------- */
+@media (min-width: 761px) and (max-width: 1280px) {
+  #installmentGuideSection .ig-brand {
+    flex: 0 0 auto;
+    min-width: 30%;
+    padding: 22px 64px 22px 28px;
+  }
+  #installmentGuideSection .ig-brand-name {
+    font-size: 24px;
+    letter-spacing: 0.03em;
+  }
+  #installmentGuideSection .ig-btn {
+    min-height: 52px;
+    padding: 10px 16px;
+    font-size: 16px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  #installmentGuideSection .ig-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    max-width: 380px;
+  }
+  #installmentGuideSection .ig-card-main {
+    padding: 56px 20px 18px 12px;
+  }
+}
+@media (max-width: 1100px) {
+  #installmentGuideSection .ig-card-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  #installmentGuideSection {
+    border-radius: 16px;
+  }
+  #installmentGuideSection .ig-hero {
+    gap: 14px;
+    padding: 16px 18px;
+  }
+  #installmentGuideSection .ig-hero-icon {
+    flex-basis: 46px;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+  #installmentGuideSection .ig-hero-icon svg {
+    width: 26px;
+    height: 26px;
+  }
+  #installmentGuideSection .ig-title {
+    font-size: 24px;
+  }
+  #installmentGuideSection .ig-subtitle {
+    font-size: 10px;
+    letter-spacing: 0.3em;
+  }
+  #installmentGuideSection .ig-body {
+    padding: 20px 16px 22px;
+  }
+  #installmentGuideSection .ig-heading h3 {
+    font-size: 20px;
+  }
+  #installmentGuideSection .ig-heading-icon svg {
+    width: 24px;
+    height: 24px;
+  }
+  #installmentGuideSection .ig-lead p {
+    font-size: 14px;
+  }
+  #installmentGuideSection .ig-lead-rule {
+    display: none;
+  }
+  #installmentGuideSection .ig-cards {
+    gap: 18px;
+  }
+  #installmentGuideSection .ig-card-top {
+    flex-direction: column;
+    min-height: 0;
+  }
+  #installmentGuideSection .ig-brand {
+    flex: 0 0 auto;
+    max-width: none;
+    padding: 16px 120px 14px 20px;
+    clip-path: none;
+    background: linear-gradient(135deg, var(--ig-navy-2), var(--ig-navy) 70%);
+    border-bottom: 2px solid var(--ig-gold);
+  }
+  #installmentGuideSection .ig-brand::before {
+    display: none;
+  }
+  #installmentGuideSection .ig-brand-name {
+    font-size: 22px;
+  }
+  #installmentGuideSection .ig-brand-en {
+    margin-top: 4px;
+    font-size: 10px;
+  }
+  /* 共通URLのラベルは濃紺の帯の右上に置く */
+  #installmentGuideSection .ig-card-main {
+    position: static;
+    padding: 16px;
+  }
+  #installmentGuideSection .ig-card {
+    position: relative;
+  }
+  #installmentGuideSection .ig-common {
+    top: 18px;
+    right: 14px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  #installmentGuideSection .ig-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #installmentGuideSection .ig-btn {
+    min-height: 52px;
+    font-size: 16px;
+  }
+  #installmentGuideSection .ig-card-detail {
+    padding: 14px 16px 16px;
+  }
+  #installmentGuideSection .ig-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #installmentGuideSection .ig-field input {
+    font-size: 16px; /* iPhone で入力時に画面が拡大されないように */
+  }
+}
+
+@media print {
+  #installmentGuideSection {
+    display: none !important;
+  }
+}
