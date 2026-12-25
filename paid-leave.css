@@ -1,0 +1,808 @@
+/* 有給管理（js/paid-leave.js）。ネイビー・アイボリー・シャンパンゴールド。
+   ・画面の指定は #paidLeaveSection の中だけ（ほかの画面には効かない）。
+   ・サイドバーは「有給管理」のアイコンだけを追加（分割案内と同じ作り）。
+   ・有給管理を開いている間だけ、画面最上部の共通操作バー（表示月など）を隠す（body.paid-leave-active）。 */
+
+body.paid-leave-active .month-filter{display:none}
+
+/* ---------- サイドバーのアイコン（カレンダー＋チェック） ---------- */
+.sidebar .sidebar-link[data-view="paidLeave"]::before {
+  content: "";
+  display: block;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  background-color: #dcbf86;
+  -webkit-mask: var(--sidebar-icon) center / 20px 20px no-repeat;
+  mask: var(--sidebar-icon) center / 20px 20px no-repeat;
+}
+.sidebar .sidebar-link[data-view="paidLeave"] {
+  --sidebar-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2'/%3E%3Cpath d='M3.5 9.5h17M8 3v4M16 3v4'/%3E%3Cpath d='m9 15 2.2 2.2L15.5 13'/%3E%3C/svg%3E");
+}
+.sidebar .sidebar-link[data-view="paidLeave"] > span {
+  margin-left: -1em;
+}
+/* 使えない人（米山・税理士）には出さない */
+.sidebar .sidebar-link[data-view="paidLeave"][hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .sidebar .sidebar-link[data-view="paidLeave"]::before {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+    -webkit-mask-size: 18px 18px;
+    mask-size: 18px 18px;
+  }
+}
+
+/* ---------- 画面全体 ---------- */
+#paidLeaveSection {
+  --pl-navy: #10233f;
+  --pl-navy-2: #1b3459;
+  --pl-ivory: #fbf7f0;
+  --pl-line: #e5dccd;
+  --pl-gold: #c9a564;
+  --pl-gold-deep: #b48a3c;
+  --pl-text: #1d2a3f;
+  --pl-muted: #6b6457;
+  --pl-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  margin: 0 0 22px;
+  padding: 26px 30px 30px;
+  border: 1px solid #e8dfd0;
+  border-radius: 18px;
+  background: var(--pl-ivory);
+  box-shadow: 0 10px 28px rgba(16, 35, 63, 0.08);
+  color: var(--pl-text);
+  font-family: var(--pl-sans);
+}
+#paidLeaveSection svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#paidLeaveSection [hidden] {
+  display: none !important;
+}
+#paidLeaveSection p {
+  margin: 0;
+}
+
+/* ---------- ボタン（全体の button の指定を打ち消す） ---------- */
+#paidLeaveSection .pl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid #1d2a3f;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: none;
+  color: var(--pl-navy);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transform: none;
+  transition: background-color 0.15s, box-shadow 0.15s;
+  cursor: pointer;
+}
+#paidLeaveSection .pl-btn svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+#paidLeaveSection .pl-btn:hover:not(:disabled) {
+  transform: none;
+  opacity: 1;
+  background: #f7f1e6;
+}
+#paidLeaveSection .pl-btn-navy {
+  border-color: var(--pl-navy);
+  background: var(--pl-navy);
+  color: #ffffff;
+}
+#paidLeaveSection .pl-btn-navy:hover:not(:disabled) {
+  background: var(--pl-navy-2);
+}
+#paidLeaveSection .pl-btn-danger {
+  border-color: #b4483d;
+  color: #a3261d;
+}
+#paidLeaveSection .pl-btn:focus-visible,
+#paidLeaveSection .pl-icon-btn:focus-visible,
+#paidLeaveSection .pl-emp:focus-visible {
+  outline: 3px solid rgba(201, 165, 100, 0.7);
+  outline-offset: 2px;
+}
+#paidLeaveSection .pl-btn:disabled,
+#paidLeaveSection .pl-icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+/* ---------- 上の段：見出し・従業員・年度・ボタン ---------- */
+#paidLeaveSection .pl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 16px;
+}
+#paidLeaveSection .pl-title {
+  flex: 0 0 100%;
+  margin: 0 0 4px;
+  color: var(--pl-navy);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+}
+#paidLeaveSection .pl-emps {
+  display: inline-flex;
+  border: 1px solid #cdbf9f;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+#paidLeaveSection .pl-emp {
+  width: auto;
+  min-width: 112px;
+  min-height: 42px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  color: var(--pl-navy);
+  font-size: 16px;
+  font-weight: 700;
+  transform: none;
+  cursor: pointer;
+}
+#paidLeaveSection .pl-emp + .pl-emp {
+  border-left: 1px solid #e3d8c3;
+}
+#paidLeaveSection .pl-emp:hover:not(.pl-on) {
+  transform: none;
+  opacity: 1;
+  background: #f7f1e6;
+}
+#paidLeaveSection .pl-emp.pl-on {
+  background: var(--pl-navy);
+  box-shadow: inset 0 -3px 0 var(--pl-gold);
+  color: #ffffff;
+}
+#paidLeaveSection .pl-vrule {
+  align-self: stretch;
+  width: 1px;
+  min-height: 30px;
+  margin: 4px 2px;
+  background: #d9ccb3;
+}
+#paidLeaveSection .pl-spacer {
+  flex: 1 1 auto;
+}
+#paidLeaveSection select,
+#paidLeaveSection input,
+#paidLeaveSection textarea {
+  width: auto;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #d3c7b1;
+  border-radius: 8px;
+  background-color: #ffffff;
+  box-shadow: none;
+  color: var(--pl-text);
+  font-size: 15px;
+  box-sizing: border-box;
+}
+#paidLeaveSection textarea {
+  min-height: 64px;
+  padding: 8px 12px;
+  resize: vertical;
+}
+#paidLeaveSection select:focus,
+#paidLeaveSection input:focus,
+#paidLeaveSection textarea:focus {
+  border-color: var(--pl-gold);
+  box-shadow: 0 0 0 3px rgba(201, 165, 100, 0.25);
+  outline: none;
+}
+#paidLeaveSection .pl-period {
+  min-width: 270px;
+  font-size: 16px;
+}
+
+/* お知らせ */
+#paidLeaveSection .pl-status {
+  margin: 12px 0 0;
+  color: var(--pl-muted);
+  font-size: 14px;
+}
+#paidLeaveSection .pl-status:empty {
+  display: none;
+}
+#paidLeaveSection .pl-status.pl-error,
+#paidLeaveSection .pl-form-error {
+  color: #a3261d;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-status.pl-ok {
+  color: #2f6b3f;
+  font-weight: 700;
+}
+
+/* ---------- 数字のカード ---------- */
+#paidLeaveSection .pl-main {
+  margin-top: 20px;
+}
+#paidLeaveSection .pl-cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+#paidLeaveSection .pl-card {
+  min-width: 0;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgba(16, 35, 63, 0.05);
+}
+#paidLeaveSection .pl-label {
+  padding-left: 11px;
+  border-left: 4px solid var(--pl-gold);
+  color: var(--pl-navy);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+#paidLeaveSection .pl-value {
+  margin-top: 10px;
+  color: var(--pl-navy);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+#paidLeaveSection .pl-num {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+#paidLeaveSection .pl-unit {
+  margin-left: 2px;
+  font-size: 22px;
+  font-weight: 800;
+}
+#paidLeaveSection .pl-sub {
+  min-height: 1.4em;
+  margin-top: 6px;
+  color: var(--pl-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+/* 遅刻・早退／休日出勤（目盛り付き） */
+#paidLeaveSection .pl-wide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+#paidLeaveSection .pl-card-wide {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 18px 22px;
+}
+#paidLeaveSection .pl-wide-main {
+  flex: 0 0 auto;
+  min-width: 190px;
+  padding-right: 24px;
+  border-right: 1px solid #e3d8c3;
+}
+#paidLeaveSection .pl-meter {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#paidLeaveSection .pl-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: #ece6db;
+  overflow: hidden;
+}
+#paidLeaveSection .pl-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #c9a564, #d9bb7f);
+}
+#paidLeaveSection .pl-meter-text {
+  margin-top: 8px;
+  color: var(--pl-text);
+  font-size: 15px;
+}
+
+/* 年5日・確定・注意のお知らせ */
+#paidLeaveSection .pl-notes {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+#paidLeaveSection .pl-notes:empty {
+  display: none;
+}
+#paidLeaveSection .pl-note {
+  padding: 8px 12px;
+  border: 1px solid #e6dcc8;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: var(--pl-text);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+#paidLeaveSection .pl-note-ok {
+  border-color: #cfe3d3;
+  background: #f4faf5;
+}
+#paidLeaveSection .pl-note-warn {
+  border-color: #ecc9a8;
+  background: #fff6ec;
+  color: #7a3d0c;
+}
+
+/* ---------- 勤怠履歴 ---------- */
+#paidLeaveSection .pl-hist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 26px;
+}
+#paidLeaveSection .pl-h3 {
+  margin: 0;
+  color: var(--pl-navy);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+#paidLeaveSection .pl-month {
+  min-width: 170px;
+}
+#paidLeaveSection .pl-table-wrap {
+  margin-top: 14px;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow-x: auto;
+}
+#paidLeaveSection table {
+  width: 100% !important;
+  min-width: 0 !important;
+  border-collapse: collapse !important;
+  border-radius: 0;
+  overflow: visible;
+}
+#paidLeaveSection th,
+#paidLeaveSection td {
+  padding: 11px 14px;
+  border-bottom: 1px solid #eee6d8;
+  background: transparent;
+  color: var(--pl-text);
+  font-size: 15px;
+  text-align: left;
+  white-space: nowrap;
+}
+#paidLeaveSection thead th {
+  background: #f3ede2;
+  color: var(--pl-navy);
+  font-size: 15px;
+  font-weight: 800;
+}
+#paidLeaveSection tbody tr:last-child td {
+  border-bottom: 0;
+}
+#paidLeaveSection tbody tr:hover {
+  background: #fcf9f3;
+}
+#paidLeaveSection .pl-c {
+  text-align: center;
+}
+#paidLeaveSection .pl-note-cell {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#paidLeaveSection .pl-empty td {
+  padding: 22px 14px;
+  color: var(--pl-muted);
+  text-align: center;
+  white-space: normal;
+}
+#paidLeaveSection .pl-badge {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-badge-ok { background: #e3f1e6; color: #2f6b3f; }
+#paidLeaveSection .pl-badge-wait { background: #f8ecd2; color: #8a5a12; }
+#paidLeaveSection .pl-badge-ng { background: #f6e1de; color: #a3261d; }
+#paidLeaveSection .pl-badge-off { background: #ece9e4; color: #6b6457; }
+#paidLeaveSection .pl-ops {
+  white-space: nowrap;
+}
+#paidLeaveSection .pl-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  margin: 0 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pl-navy);
+  transform: none;
+  vertical-align: middle;
+  cursor: pointer;
+}
+#paidLeaveSection .pl-icon-btn svg {
+  width: 21px;
+  height: 21px;
+}
+#paidLeaveSection .pl-icon-btn:hover:not(:disabled) {
+  transform: none;
+  opacity: 1;
+  background: #f3ede2;
+}
+#paidLeaveSection .pl-op-approve { color: #2f6b3f; }
+#paidLeaveSection .pl-op-reject { color: #a3261d; }
+#paidLeaveSection .pl-op-withdraw { color: #8a5a12; }
+
+/* ---------- 本人（米山）の画面：有給の内訳 ---------- */
+#paidLeaveSection .pl-hist-note {
+  margin: 0;
+  color: var(--pl-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* ---------- 下の帯：欠勤換算・控除の参考額 ---------- */
+#paidLeaveSection .pl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 30px;
+  margin-top: 22px;
+  padding: 18px 26px;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  background: #f6f1e8;
+}
+#paidLeaveSection .pl-foot-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+}
+#paidLeaveSection .pl-foot .pl-value {
+  margin-top: 0;
+}
+#paidLeaveSection .pl-foot .pl-sub {
+  flex: 0 0 100%;
+  min-height: 0;
+  margin-top: 0;
+}
+#paidLeaveSection .pl-foot-note {
+  margin-top: 8px;
+  color: var(--pl-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+/* ---------- ポップアップ ---------- */
+#paidLeaveSection .pl-dialog {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+  padding: 0;
+  border: 1px solid #dccfb6;
+  border-radius: 14px;
+  background: var(--pl-ivory);
+  box-shadow: 0 24px 60px rgba(16, 35, 63, 0.28);
+  color: var(--pl-text);
+  overflow: auto;
+}
+#paidLeaveSection .pl-settings-dialog {
+  width: min(860px, calc(100vw - 24px));
+}
+#paidLeaveSection .pl-dialog::backdrop {
+  background: rgba(16, 35, 63, 0.45);
+}
+#paidLeaveSection .pl-form,
+#paidLeaveSection .pl-settings-inner {
+  padding: 22px 26px 20px;
+}
+#paidLeaveSection .pl-dialog-title {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--pl-gold);
+  color: var(--pl-navy);
+  font-size: 22px;
+  font-weight: 800;
+}
+#paidLeaveSection .pl-dialog-emp {
+  margin-top: 10px;
+  color: var(--pl-navy);
+  font-size: 15px;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  margin-top: 14px;
+}
+#paidLeaveSection .pl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--pl-navy);
+  font-size: 14px;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-field input,
+#paidLeaveSection .pl-field select,
+#paidLeaveSection .pl-field textarea {
+  width: 100%;
+  font-weight: 400;
+}
+#paidLeaveSection .pl-f-note,
+#paidLeaveSection .pl-f-mode,
+#paidLeaveSection .pl-f-part,
+#paidLeaveSection .pl-f-wide {
+  grid-column: 1 / -1;
+}
+#paidLeaveSection .pl-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#paidLeaveSection .pl-seg-item {
+  position: relative;
+  cursor: pointer;
+}
+#paidLeaveSection .pl-seg-item input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  opacity: 0;
+}
+#paidLeaveSection .pl-seg-item span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #d3c7b1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--pl-navy);
+  font-size: 15px;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-seg-item input:checked + span {
+  border-color: var(--pl-navy);
+  background: var(--pl-navy);
+  box-shadow: inset 0 -3px 0 var(--pl-gold);
+  color: #ffffff;
+}
+#paidLeaveSection .pl-seg-item input:focus-visible + span {
+  outline: 3px solid rgba(201, 165, 100, 0.7);
+  outline-offset: 2px;
+}
+#paidLeaveSection .pl-hm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+#paidLeaveSection .pl-hm input {
+  width: 90px;
+}
+#paidLeaveSection .pl-calc {
+  margin-top: 12px;
+  color: var(--pl-navy);
+  font-size: 14px;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-calc:empty,
+#paidLeaveSection .pl-record-state:empty,
+#paidLeaveSection .pl-form-error:empty {
+  display: none;
+}
+#paidLeaveSection .pl-record-state {
+  margin-top: 8px;
+  color: var(--pl-muted);
+  font-size: 13px;
+}
+#paidLeaveSection .pl-form-error {
+  margin-top: 10px;
+  font-size: 14px;
+  white-space: pre-line;
+}
+#paidLeaveSection .pl-dialog-buttons,
+#paidLeaveSection .pl-set-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+#paidLeaveSection .pl-set-buttons {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+
+/* 設定 */
+#paidLeaveSection .pl-set-block {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--pl-line);
+  border-radius: 10px;
+  background: #ffffff;
+}
+#paidLeaveSection .pl-h4 {
+  margin: 0;
+  padding-left: 11px;
+  border-left: 4px solid var(--pl-gold);
+  color: var(--pl-navy);
+  font-size: 17px;
+  font-weight: 800;
+}
+#paidLeaveSection .pl-help {
+  margin-top: 8px;
+  color: var(--pl-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+#paidLeaveSection .pl-set-table-wrap {
+  margin-top: 10px;
+  border: 1px solid #eee6d8;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+#paidLeaveSection .pl-set-table th,
+#paidLeaveSection .pl-set-table td {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+#paidLeaveSection .pl-set-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-top: 12px;
+}
+#paidLeaveSection .pl-grant-error,
+#paidLeaveSection .pl-setting-error {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+#paidLeaveSection .pl-close-state {
+  margin-top: 10px;
+  color: var(--pl-navy);
+  font-size: 14px;
+  font-weight: 700;
+}
+#paidLeaveSection .pl-set-block > .pl-set-buttons {
+  margin-top: 10px;
+}
+
+/* ---------- 画面の幅に合わせる ---------- */
+@media (max-width: 1280px) {
+  #paidLeaveSection .pl-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #paidLeaveSection .pl-wide {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) {
+  #paidLeaveSection {
+    padding: 18px 14px 22px;
+    border-radius: 14px;
+  }
+  #paidLeaveSection .pl-title {
+    font-size: 28px;
+  }
+  #paidLeaveSection .pl-vrule,
+  #paidLeaveSection .pl-toolbar .pl-spacer {
+    display: none;
+  }
+  #paidLeaveSection .pl-emps {
+    flex: 1 1 100%;
+  }
+  #paidLeaveSection .pl-emp {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #paidLeaveSection .pl-period {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  #paidLeaveSection .pl-toolbar .pl-btn {
+    flex: 1 1 0;
+  }
+  #paidLeaveSection .pl-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  #paidLeaveSection .pl-card {
+    padding: 12px 12px 10px;
+  }
+  #paidLeaveSection .pl-label {
+    font-size: 14px;
+  }
+  #paidLeaveSection .pl-num {
+    font-size: 30px;
+  }
+  #paidLeaveSection .pl-unit {
+    font-size: 18px;
+  }
+  #paidLeaveSection .pl-card-wide {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  #paidLeaveSection .pl-wide-main {
+    padding-right: 0;
+    border-right: 0;
+  }
+  #paidLeaveSection .pl-hist-head .pl-spacer {
+    display: none;
+  }
+  #paidLeaveSection .pl-hist-head .pl-btn {
+    flex: 1 1 0;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  #paidLeaveSection .pl-month {
+    flex: 1 1 auto;
+  }
+  #paidLeaveSection .pl-foot {
+    padding: 14px 16px;
+  }
+  #paidLeaveSection .pl-foot .pl-vrule {
+    display: none;
+  }
+  #paidLeaveSection .pl-fields,
+  #paidLeaveSection .pl-set-form {
+    grid-template-columns: 1fr;
+  }
+  #paidLeaveSection .pl-field input,
+  #paidLeaveSection .pl-field select,
+  #paidLeaveSection .pl-field textarea {
+    font-size: 16px;
+  }
+  #paidLeaveSection .pl-form,
+  #paidLeaveSection .pl-settings-inner {
+    padding: 18px 16px 16px;
+  }
+}
+
+@media print {
+  #paidLeaveSection {
+    display: none !important;
+  }
+}
